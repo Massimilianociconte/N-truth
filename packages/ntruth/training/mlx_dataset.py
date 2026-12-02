@@ -83,7 +83,7 @@ def _chat_record(prepared: PreparedRecord) -> dict[str, Any]:
 def _write_jsonl(path: Path, values: list[dict[str, Any]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(path.suffix + ".tmp")
-    with temporary.open("w", encoding="utf-8") as handle:
+    with temporary.open("w", encoding="utf-8", newline="\n") as handle:
         for value in values:
             handle.write(json.dumps(value, ensure_ascii=False, sort_keys=True) + "\n")
     temporary.replace(path)
@@ -148,10 +148,10 @@ def export_mlx_dataset(dataset: PreparedDataset, output_dir: Path) -> dict[str, 
     for split, filename in names.items():
         _write_jsonl(output_dir / filename, by_split[split])
     (output_dir / "dataset-manifest.source.json").write_text(
-        dumps_dataset_manifest(dataset.manifest), encoding="utf-8"
+        dumps_dataset_manifest(dataset.manifest), encoding="utf-8", newline="\n"
     )
     (output_dir / "preparation-report.json").write_text(
-        dumps_preparation_report(dataset.report), encoding="utf-8"
+        dumps_preparation_report(dataset.report), encoding="utf-8", newline="\n"
     )
 
     leakage_groups: dict[str, str] = {}

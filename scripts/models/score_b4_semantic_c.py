@@ -78,6 +78,11 @@ def mark_development_role() -> dict[str, Any]:
         "I 39 casi eval guidano prompt/schema/LoRA decisions: restano DEV, "
         "non test finale. Training LoRA usera un insieme separato."
     )
+    before = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if {k: v for k, v in manifest.items() if k != "updated_at"} == {
+        k: v for k, v in before.items() if k != "updated_at"
+    }:
+        return manifest
     manifest["updated_at"] = datetime.now(UTC).isoformat().replace("+00:00", "Z")
     manifest_path.write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False, sort_keys=True) + "\n",
@@ -90,10 +95,15 @@ def recover_full_predictions_c(
     *,
     stages: list[str],
     force_rerun: bool = False,
+    condition: str = "C",
 ) -> Path:
-    """Costruisce predictions-C-frozen.jsonl da matrix (+ recovery se serve)."""
+    """Costruisce predictions-<condizione>-frozen.jsonl da matrix (+ recovery se serve).
 
-    frozen_path = CONSTR / "predictions-C-frozen.jsonl"
+    Le righe con ``error`` (condizione non eseguita dal backend) restano marcate
+    ``not_executed``: non vengono recuperate ne scambiate per output vuoti.
+    """
+
+    frozen_path = CONSTR / f"predictions-{condition}-frozen.jsonl"
     if frozen_path.is_file() and not force_rerun:
         return frozen_path
 
@@ -119,9 +129,24 @@ def recover_full_predictions_c(
     for stage in stages:
         matrix = _load_matrix(stage)
         budget = matrix.get("max_tokens") or matrix.get("token_budget", {}).get("max_tokens")
-        for row in matrix["conditions"]["C"]["rows"]:
+        for row in matrix["conditions"][condition]["rows"]:
             case_id = row["case_id"]
             text = row.get("raw_preview") or ""
+            if row.get("error"):
+                records.append(
+                    {
+                        "stage": stage,
+                        "case_id": case_id,
+                        "kind": row.get("kind"),
+                        "schema_valid": False,
+                        "truncated": False,
+                        "max_tokens": budget,
+                        "raw_text": None,
+                        "source": "not_executed",
+                        "error": row["error"],
+                    }
+                )
+                continue
             payload = extract_json(text)
             incomplete_storage = (
                 stage == "candidate_graph_minimal" and len(text) >= 800 and payload is None
@@ -179,7 +204,10 @@ def recover_full_predictions_c(
                 )
 
     if need_recovery:
-        print(f"Recovery C full text for {sum(len(v) for v in need_recovery.values())} rows…")
+        print(
+            f"Recovery {condition} full text for "
+            f"{sum(len(v) for v in need_recovery.values())} rows…"
+        )
         profile = load_profile(PROFILE)
         model_path = (REPO / profile["model"]["local_path"]).resolve()
         backend = create_model_backend(model_path=model_path, profile=profile, max_tokens=2048)
@@ -198,15 +226,17 @@ def recover_full_predictions_c(
                 schema_cls = stage_schema(stage)
                 for case_id in case_ids:
                     case = evals[case_id]
-                    messages = _build_messages(case, demos, stage=stage, few_shot=False)
+                    messages = _build_messages(
+                        case, demos, stage=stage, few_shot=condition in {"B", "D"}
+                    )
                     gen = backend.generate_structured(
                         GenerationRequest(
                             messages=messages,
                             max_tokens=max_tokens,
                             temperature=0.0,
-                            constrained=True,
-                            output_schema=schema_cls,
-                            schema_name=stage,
+                            constrained=condition in {"C", "D"},
+                            output_schema=schema_cls if condition in {"C", "D"} else None,
+                            schema_name=stage if condition in {"C", "D"} else None,
                             sampling=SamplingConfig(temperature=0.0, seed=0),
                             task_tag=f"TASK_{stage.upper()}",
                         )
@@ -214,9 +244,9 @@ def recover_full_predictions_c(
                     for rec in records:
                         if rec["stage"] == stage and rec["case_id"] == case_id:
                             rec["raw_text"] = gen.text
-                            rec["source"] = "recovery_c_rerun_identical_hparams"
+                            rec["source"] = f"recovery_{condition.lower()}_rerun_identical_hparams"
                             rec["truncated"] = gen.truncated
-                            rec["schema_valid"] = True  # was true in matrix
+                            # schema_valid resta quello misurato dalla matrice sul testo intero.
                             rec["recovery"] = {
                                 "output_tokens": gen.output_tokens,
                                 "max_tokens": gen.max_tokens,
@@ -247,7 +277,15 @@ def load_frozen(path: Path) -> list[dict[str, Any]]:
     return rows
 
 
-def run_scoring(*, frozen_path: Path) -> dict[str, Any]:
+CONDITION_SETUP = {
+    "A": ("zero_shot", "free"),
+    "B": ("few_shot_k3_short", "free"),
+    "C": ("zero_shot", "constrained"),
+    "D": ("few_shot_k3_short", "constrained"),
+}
+
+
+def run_scoring(*, frozen_path: Path, condition: str = "C") -> dict[str, Any]:
     from ntruth.training.semantic_stage_scorer import (
         SCORER_VERSION,
         aggregate_stage_scores,
@@ -257,6 +295,10 @@ def run_scoring(*, frozen_path: Path) -> dict[str, Any]:
 
     cases = {c["case_id"]: c for c in _eval_cases(_load_cases())}
     frozen = load_frozen(frozen_path)
+    not_executed = sum(1 for rec in frozen if rec.get("source") == "not_executed")
+    if frozen and not_executed == len(frozen):
+        reason = next(rec.get("error") for rec in frozen)
+        raise SystemExit(f"condizione {condition} non eseguita dal backend: {reason}")
     by_stage: dict[str, list[dict[str, Any]]] = {s: [] for s in STAGES}
 
     for rec in frozen:
@@ -276,9 +318,10 @@ def run_scoring(*, frozen_path: Path) -> dict[str, Any]:
 
     report: dict[str, Any] = {
         "scorer_version": SCORER_VERSION,
-        "condition": "C",
-        "prompt": "zero_shot",
-        "decoding": "constrained",
+        "condition": condition,
+        "prompt": CONDITION_SETUP[condition][0],
+        "decoding": CONDITION_SETUP[condition][1],
+        "not_executed_rows": not_executed,
         "benchmark_role": "B4_CONSTRAINED_DEV",
         "split_role": "DEVELOPMENT",
         "n_cases": len(cases),
@@ -351,14 +394,14 @@ def run_scoring(*, frozen_path: Path) -> dict[str, Any]:
             "empty_rate_c_among_comparable": empty_c / comparable if comparable else None,
             "diagnostic_only": True,
         }
-    report["a_vs_c_diagnostic"] = avsc
+    report[f"a_vs_{condition.lower()}_diagnostic"] = avsc
     report["decision"] = decide_lora_gate(report)
     return report
 
 
 def write_markdown(report: dict[str, Any], path: Path) -> None:
     lines: list[str] = []
-    lines.append("# B4 semantic score — condizione C (DEV)")
+    lines.append(f"# B4 semantic score — condizione {report['condition']} (DEV)")
     lines.append("")
     lines.append(f"**Scorer:** `{report['scorer_version']}`  ")
     lines.append(f"**benchmark_role:** `{report['benchmark_role']}`  ")
@@ -404,15 +447,16 @@ def write_markdown(report: dict[str, Any], path: Path) -> None:
             for code, n in top:
                 lines.append(f"- `{code}`: {n}")
         lines.append("")
-    lines.append("## A vs C (diagnostico, non superiority claim)")
+    cond = report["condition"]
+    lines.append(f"## A vs {cond} (diagnostico, non superiority claim)")
     lines.append("")
-    for stage, d in report.get("a_vs_c_diagnostic", {}).items():
+    for stage, d in report.get(f"a_vs_{cond.lower()}_diagnostic", {}).items():
         lines.append(
             f"- **{stage}**: comparable_A_json={d.get('comparable_json_a')}, "
             f"mean_f1_A≈{d.get('mean_primary_f1_a_content_if_json')}, "
-            f"mean_f1_C={d.get('mean_primary_f1_c_all_case')}, "
+            f"mean_f1_{cond}={d.get('mean_primary_f1_c_all_case')}, "
             f"empty_A={d.get('empty_rate_a_among_comparable')}, "
-            f"empty_C={d.get('empty_rate_c_among_comparable')}"
+            f"empty_{cond}={d.get('empty_rate_c_among_comparable')}"
         )
     lines.append("")
     dec = report["decision"]
@@ -437,28 +481,50 @@ def write_markdown(report: dict[str, Any], path: Path) -> None:
 
 
 def main() -> int:
+    global CONSTR, PROFILE
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--force-recovery", action="store_true")
     parser.add_argument("--skip-recovery", action="store_true")
+    parser.add_argument(
+        "--condition",
+        choices=sorted(CONDITION_SETUP),
+        default="C",
+        help="Condizione della matrice da valutare (default C, serie storica).",
+    )
+    parser.add_argument(
+        "--profile",
+        type=Path,
+        default=PROFILE,
+        help="Profilo del modello (default: Granite legacy, per la serie storica).",
+    )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=CONSTR,
+        help="Cartella di predizioni e report; un modello non sovrascrive l'altro.",
+    )
     args = parser.parse_args()
+    CONSTR, PROFILE = args.out.resolve(), args.profile.resolve()
 
     CONSTR.mkdir(parents=True, exist_ok=True)
     manifest = mark_development_role()
     print("Marked suite:", manifest.get("benchmark_role"), manifest.get("split_role"))
 
-    if args.skip_recovery and (CONSTR / "predictions-C-frozen.jsonl").is_file():
-        frozen = CONSTR / "predictions-C-frozen.jsonl"
-    else:
-        frozen = recover_full_predictions_c(stages=list(STAGES), force_rerun=args.force_recovery)
+    condition = args.condition
+    frozen = CONSTR / f"predictions-{condition}-frozen.jsonl"
+    if not (args.skip_recovery and frozen.is_file()):
+        frozen = recover_full_predictions_c(
+            stages=list(STAGES), force_rerun=args.force_recovery, condition=condition
+        )
 
-    report = run_scoring(frozen_path=frozen)
+    report = run_scoring(frozen_path=frozen, condition=condition)
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-    json_path = CONSTR / f"semantic-C-{stamp}.json"
-    latest = CONSTR / "semantic-C-latest.json"
+    json_path = CONSTR / f"semantic-{condition}-{stamp}.json"
+    latest = CONSTR / f"semantic-{condition}-latest.json"
     payload = json.dumps(report, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
     json_path.write_text(payload, encoding="utf-8")
     latest.write_text(payload, encoding="utf-8")
-    md_path = CONSTR / "SEMANTIC_C_REPORT.md"
+    md_path = CONSTR / f"SEMANTIC_{condition}_REPORT.md"
     write_markdown(report, md_path)
 
     # Manifest fingerprint
@@ -468,7 +534,9 @@ def main() -> int:
         "scorer_version": report["scorer_version"],
         "benchmark_role": "B4_CONSTRAINED_DEV",
         "model": {
-            "canonical": "ibm-granite/granite-4.1-3b",
+            "canonical": profile.get("model", {}).get(
+                "canonical_repository", "ibm-granite/granite-4.1-3b"
+            ),
             "mlx_path": profile.get("model", {}).get("local_path"),
             "weight_sha256": profile.get("model", {}).get("expected_weight_sha256"),
             "revision": profile.get("model", {}).get("revision"),
@@ -482,7 +550,7 @@ def main() -> int:
         "scientific_validation_status": "NOT_STARTED",
         "runtime_qualification_status": "PARTIALLY_VERIFIED",
     }
-    (CONSTR / "semantic-C-manifest.json").write_text(
+    (CONSTR / f"semantic-{condition}-manifest.json").write_text(
         json.dumps(fp_manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8"
     )
 

@@ -1,0 +1,35 @@
+# Fine riga LF su ogni piattaforma.
+#
+# Il valutatore v8 verifica l'impronta SHA-256 dei propri sorgenti, i ruleset e
+# le teorie sono fissati per hash dei byte, e i fixture golden confrontano byte.
+# Con Git per Windows (core.autocrlf=true di default) un checkout convertiva i
+# file in CRLF: impronte diverse e valutatore bloccato in modo fail-closed.
+* text=auto eol=lf
+
+# Script di shell e batch: il terminatore e parte della sintassi.
+*.sh text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binari: mai normalizzati.
+*.pdf binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.webp binary
+*.docx binary
+*.xlsx binary
+*.xls binary
+*.zip binary
+*.gz binary
+*.tgz binary
+*.parquet binary
+*.safetensors binary
+*.npz binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary

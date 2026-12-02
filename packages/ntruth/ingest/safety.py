@@ -510,6 +510,18 @@ def detect_injection(text: str) -> list[str]:
     return hits
 
 
+#: File creati dal sistema accanto ai documenti: AppleDouble "._nome" su exFAT,
+#: FAT e condivisioni di rete, indici di Finder ed Esplora risorse, file di
+#: blocco di Word/Excel ("~$nome.docx") e LibreOffice (".~lock.nome#"). Hanno
+#: spesso l'estensione del documento ma non il suo contenuto.
+_SYSTEM_METADATA_NAMES = frozenset({".ds_store", "thumbs.db", "desktop.ini", "ehthumbs.db"})
+
+
+def is_system_metadata(name: str) -> bool:
+    lowered = name.casefold()
+    return lowered in _SYSTEM_METADATA_NAMES or name.startswith(("._", "~$", ".~lock."))
+
+
 def discover_ingest_candidates(
     source: Path,
 ) -> tuple[tuple[Path, ...], tuple[SafetyReport, ...]]:
@@ -544,6 +556,9 @@ def discover_ingest_candidates(
         keep: list[str] = []
         for name in dirnames:
             child = current / name
+            if name == "__MACOSX":
+                # Copia dei metadati macOS dentro gli zip: solo file "._*".
+                continue
             if child.is_symlink():
                 rejected.append(
                     SafetyReport(
@@ -557,6 +572,15 @@ def discover_ingest_candidates(
         dirnames[:] = keep
         for name in filenames:
             path = current / name
+            if is_system_metadata(name):
+                rejected.append(
+                    SafetyReport(
+                        path=path,
+                        accepted=False,
+                        reason="file di sistema (metadati macOS/Windows o blocco di Office)",
+                    )
+                )
+                continue
             if path.is_symlink():
                 rejected.append(
                     SafetyReport(path=path, accepted=False, reason="symlink non ammesso")

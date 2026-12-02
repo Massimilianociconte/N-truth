@@ -1,0 +1,25 @@
+{
+  "id": "UC13",
+  "description": "Farmaco nell'acqua della gabbia, analisi sugli animali: gli animali della stessa gabbia condividono il trattamento.",
+  "factor": "treatment",
+  "expect": {
+    "allocation_unit_candidate": null,
+    "experimental_unit": null,
+    "observational_unit": "Animal",
+    "analytical_unit": "Animal",
+    "n_declared": 20,
+    "n_observational": 20,
+    "n_independent": null,
+    "inferability": "requires_confirmation",
+    "risk": "likely_pseudoreplication",
+    "alerts_include": [
+      "GEN-004",
+      "GEN-010",
+      "GEN-011"
+    ],
+    "alerts_exclude": [],
+    "abstained": true,
+    "unresolved_conflicts": 0
+  },
+  "prd_reference": "Revisione esperta pseudoreplicazione 2026-09-24 (Lazic 2010, 2016; Lazic et al. 2018)"
+}

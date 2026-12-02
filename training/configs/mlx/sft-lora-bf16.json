@@ -1,0 +1,54 @@
+{
+  "schema_version": "ntruth-training-arm/1.0.0",
+  "arm": "A1_LORA_SFT_BF16",
+  "base_profile": "models/configs/minicpm5-2b-mlx-qlora.json",
+  "model": {
+    "repository": "openbmb/MiniCPM5-2B",
+    "revision": "12a3808a956f869c767195e9266b59c4d21d92e2",
+    "weight_sha256": "14fb8e7f0a18d53d1f239773758bf581cee7e456a4523a54622c3a245b64402c",
+    "conversion": "nessuna: mlx-lm carica direttamente il layout Llama di Hugging Face",
+    "precision": "bf16 base congelata + adapter LoRA",
+    "chat_template": "minicpm5_chatml_no_think (enable_thinking=false)",
+    "weight_file": "model-00000-of-00001.safetensors (5 033 557 096 byte)",
+    "local_path": "models/local/minicpm5-2b-bf16 (scripts/models/acquire_minicpm.py --variant 2b-bf16)"
+  },
+  "overrides_vs_base_profile": {
+    "fine_tune_type": "lora",
+    "quantized_base_means_qlora": false,
+    "learning_rate": 0.0001,
+    "num_layers": 16,
+    "lora_parameters": {
+      "rank": 16,
+      "scale": 2.0,
+      "dropout": 0.05
+    },
+    "lora_scale_note": "In MLX scale moltiplica direttamente BA (= alpha/rank di PEFT): 2.0 equivale ad alpha 32 con rank 16, come le config CUDA/TRL. Il profilo base usa scale 32 con lr 1e-5 (passo effettivo equivalente); scale 32 con lr 1e-4 sarebbe 10 volte piu aggressivo.",
+    "max_sequence_length": 2048,
+    "batch_size": 1,
+    "gradient_accumulation_steps": 16,
+    "mask_prompt": true,
+    "gradient_checkpointing": true,
+    "seeds": [
+      13,
+      37,
+      101
+    ]
+  },
+  "why": "Con 2.5B parametri il bf16 sta in 24 GB: si misura se la quantizzazione della base costa qualita (QLoRA non e superiore a priori).",
+  "memory_estimate_gib": {
+    "weights": 5.0,
+    "adapter_and_optimizer": 0.4,
+    "activations_seq2048_ckpt": "3-6",
+    "total": "9-12"
+  },
+  "status": "PREPARED_SMOKE_VERIFIED",
+  "smoke_2026_09_27": {
+    "iters": 30,
+    "batch_size": 1,
+    "rank": 8,
+    "layers": 16,
+    "peak_memory_gb": 7.16,
+    "tokens_per_second": "750-1130",
+    "note": "solo verifica ingegneristica su P0-alpha; parametri LoRA predefiniti di mlx-lm"
+  }
+}

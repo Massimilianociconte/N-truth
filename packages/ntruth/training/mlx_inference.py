@@ -1052,7 +1052,7 @@ def predict_and_score(
             "resource_budget_path": str(resource_budget_path),
             "bundles": bundle_metrics,
         }
-        with prediction_path.open("w", encoding="utf-8") as handle:
+        with prediction_path.open("w", encoding="utf-8", newline="\n") as handle:
             for index, (record_id, _messages, _parser_input, gold) in enumerate(prepared):
                 payload, score, record_observations = _prediction_payload(
                     record_id=record_id,
@@ -1075,7 +1075,7 @@ def predict_and_score(
         loaded = load(str(model_path), adapter_path=str(adapter_path))
         model, tokenizer = loaded[0], loaded[1]
         sampler = make_sampler(temp=0.0)
-        with prediction_path.open("w", encoding="utf-8") as handle:
+        with prediction_path.open("w", encoding="utf-8", newline="\n") as handle:
             for record_id, prompt_messages, parser_input, gold in prepared:
                 raw_outputs: list[str] = []
                 validation_error: str | None = None
@@ -1134,7 +1134,7 @@ def predict_and_score(
     if runtime_resource_metrics is not None:
         report["runtime_resource_metrics"] = runtime_resource_metrics
     observations_path = output_dir / "confidence-observations.jsonl"
-    with observations_path.open("w", encoding="utf-8") as handle:
+    with observations_path.open("w", encoding="utf-8", newline="\n") as handle:
         for observation in observations:
             handle.write(
                 json.dumps(

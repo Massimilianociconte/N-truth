@@ -54,7 +54,10 @@ def _yaml_safe_load(text: str) -> object:
         import yaml  # type: ignore[import-not-found]
     except ImportError:
         return _YAML_NOT_AVAILABLE
-    return yaml.safe_load(text)
+    try:
+        return yaml.safe_load(text)
+    except yaml.YAMLError as exc:
+        raise ValueError(str(exc)) from exc
 
 
 @dataclass(frozen=True)
@@ -163,7 +166,10 @@ def validate_block(block: NormativeBlock) -> str | None:
         except json.JSONDecodeError as exc:
             return f"{block.source}:{block.line_start}: invalid JSON: {exc}"
     else:
-        loaded = _yaml_safe_load(block.payload_text)
+        try:
+            loaded = _yaml_safe_load(block.payload_text)
+        except ValueError as exc:
+            return f"{block.source}:{block.line_start}: invalid YAML: {exc}"
         if loaded is _YAML_NOT_AVAILABLE:
             try:
                 payload = json.loads(block.payload_text)

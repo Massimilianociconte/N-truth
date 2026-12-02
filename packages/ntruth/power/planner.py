@@ -16,9 +16,15 @@ from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 from ntruth.power import calculator as calc
+from ntruth.power import families_extra as fx
 from ntruth.power.calculator import PowerComputationError, SolveResult
 from ntruth.power.errors import PowerBlockedError
-from ntruth.power.gating import Applicability, applicability_gate, eu_gate
+from ntruth.power.gating import (
+    Applicability,
+    ApplicabilityDecision,
+    applicability_gate,
+    eu_gate,
+)
 from ntruth.power.pseudoreplication import (
     DEFAULT_ICC_GRID,
     naive_type_i_error,
@@ -28,6 +34,7 @@ from ntruth.power.pseudoreplication import (
 )
 from ntruth.power.schema import (
     ClusterAdjustment,
+    ClusterInfo,
     EndpointType,
     NaiveFalsePositiveRow,
     PowerAssumption,
@@ -36,6 +43,7 @@ from ntruth.power.schema import (
     PowerPlanCandidate,
     PowerPlanInput,
     SensitivityRow,
+    SesoiRecord,
     Tail,
 )
 from ntruth.power.sesoi import (
@@ -46,9 +54,18 @@ from ntruth.power.sesoi import (
 
 if TYPE_CHECKING:
     from ntruth.power.simulation import SimulationTemplate
+    from ntruth.schemas.factor_role import ContrastType, FactorRole
 
 # Re-export: la classe vive in ntruth.power.errors (anti-ciclo con simulation).
-__all__ = ["PowerBlockedError", "build_power_plan", "build_simulation_power_plan", "solved_method"]
+__all__ = [
+    "PowerBlockedError",
+    "build_power_plan",
+    "build_simulation_power_plan",
+    "effect_scale_for",
+    "method_for",
+    "preflight_gates",
+    "solved_method",
+]
 
 
 # Scala di effetto attesa per famiglia (per controllo SESOI).
@@ -68,6 +85,14 @@ _EFFECT_SCALE: dict[PowerFamily, str] = {
     PowerFamily.MCNEMAR: "or",
     PowerFamily.LOGISTIC_WALD: "or",
     PowerFamily.POISSON_RATE: "rr",
+    PowerFamily.CORRELATION: "r",
+    PowerFamily.ANCOVA: "f",
+    PowerFamily.RM_ANOVA_WITHIN: "f",
+    PowerFamily.RM_ANOVA_BETWEEN: "f",
+    PowerFamily.RM_ANOVA_INTERACTION: "f",
+    PowerFamily.WILCOXON_MANN_WHITNEY: "d",
+    PowerFamily.WILCOXON_SIGNED_RANK: "dz",
+    PowerFamily.LOGRANK: "hr",
 }
 
 # Endpoint compatibili per famiglia (fail-closed contro mismatch scientifici).
@@ -87,6 +112,14 @@ _COMPATIBLE_ENDPOINTS: dict[PowerFamily, frozenset[EndpointType]] = {
     PowerFamily.MCNEMAR: frozenset({EndpointType.BINARY}),
     PowerFamily.LOGISTIC_WALD: frozenset({EndpointType.BINARY}),
     PowerFamily.POISSON_RATE: frozenset({EndpointType.COUNT}),
+    PowerFamily.CORRELATION: frozenset({EndpointType.CONTINUOUS}),
+    PowerFamily.ANCOVA: frozenset({EndpointType.CONTINUOUS}),
+    PowerFamily.RM_ANOVA_WITHIN: frozenset({EndpointType.CONTINUOUS}),
+    PowerFamily.RM_ANOVA_BETWEEN: frozenset({EndpointType.CONTINUOUS}),
+    PowerFamily.RM_ANOVA_INTERACTION: frozenset({EndpointType.CONTINUOUS}),
+    PowerFamily.WILCOXON_MANN_WHITNEY: frozenset({EndpointType.CONTINUOUS}),
+    PowerFamily.WILCOXON_SIGNED_RANK: frozenset({EndpointType.CONTINUOUS}),
+    PowerFamily.LOGRANK: frozenset({EndpointType.TIME_TO_EVENT}),
 }
 
 _FAMILY_METHOD: dict[PowerFamily, PowerMethod] = {
@@ -105,12 +138,58 @@ _FAMILY_METHOD: dict[PowerFamily, PowerMethod] = {
     PowerFamily.MCNEMAR: PowerMethod.NORMAL_APPROXIMATION,
     PowerFamily.LOGISTIC_WALD: PowerMethod.NORMAL_APPROXIMATION,
     PowerFamily.POISSON_RATE: PowerMethod.NORMAL_APPROXIMATION,
+    PowerFamily.CORRELATION: PowerMethod.EXACT_R_DISTRIBUTION,
+    PowerFamily.ANCOVA: PowerMethod.CLOSED_FORM_NONCENTRAL_F,
+    PowerFamily.RM_ANOVA_WITHIN: PowerMethod.CLOSED_FORM_NONCENTRAL_F,
+    PowerFamily.RM_ANOVA_BETWEEN: PowerMethod.CLOSED_FORM_NONCENTRAL_F,
+    PowerFamily.RM_ANOVA_INTERACTION: PowerMethod.CLOSED_FORM_NONCENTRAL_F,
+    PowerFamily.WILCOXON_MANN_WHITNEY: PowerMethod.ARE_NONCENTRAL_T,
+    PowerFamily.WILCOXON_SIGNED_RANK: PowerMethod.ARE_NONCENTRAL_T,
+    PowerFamily.LOGRANK: PowerMethod.SCHOENFELD_EVENTS,
+}
+
+#: Campi aggiunti con le famiglie nuove: esclusi dal checksum quando non
+#: dichiarati, cosi i plan_id dei piani esistenti non cambiano.
+_CHECKSUM_OPTIONAL_FIELDS: frozenset[str] = frozenset(
+    {
+        "rho1",
+        "rho0",
+        "n_covariates",
+        "n_measurements_m",
+        "rm_correlation",
+        "nonsphericity_epsilon",
+        "parent_distribution",
+        "hazard_ratio",
+        "event_probability",
+    }
+)
+
+_RM_EFFECTS: dict[PowerFamily, fx.RmEffect] = {
+    PowerFamily.RM_ANOVA_WITHIN: fx.RmEffect.WITHIN,
+    PowerFamily.RM_ANOVA_BETWEEN: fx.RmEffect.BETWEEN,
+    PowerFamily.RM_ANOVA_INTERACTION: fx.RmEffect.INTERACTION,
 }
 
 
+def effect_scale_for(family: PowerFamily) -> str:
+    """Scala di effetto attesa (e richiesta alla SESOI) per la famiglia."""
+
+    return _EFFECT_SCALE[family]
+
+
+def method_for(family: PowerFamily) -> PowerMethod:
+    """Metodo numerico usato dal planner per la famiglia."""
+
+    return _FAMILY_METHOD[family]
+
+
 def _canonical_checksum(payload: PowerPlanInput) -> str:
+    dumped = payload.model_dump(mode="json")
+    for name in _CHECKSUM_OPTIONAL_FIELDS:
+        if dumped.get(name) is None:
+            dumped.pop(name, None)
     canonical = json.dumps(
-        payload.model_dump(mode="json"),
+        dumped,
         ensure_ascii=False,
         sort_keys=True,
         separators=(",", ":"),
@@ -161,6 +240,27 @@ def _primary_effect(payload: PowerPlanInput) -> float:
         if payload.rate_ratio is None:
             raise PowerBlockedError("missing_effect", "rate_ratio richiesto.")
         return payload.rate_ratio
+    if family is PowerFamily.CORRELATION:
+        if payload.rho1 is None:
+            raise PowerBlockedError("missing_effect", "rho1 richiesto per la correlazione.")
+        gap = abs(payload.rho1 - (payload.rho0 or 0.0))
+        if gap == 0.0:
+            raise PowerBlockedError("null_effect", "rho1 == rho0: nessun effetto da pianificare.")
+        return gap
+    if family is PowerFamily.ANCOVA or family in _RM_EFFECTS:
+        if payload.cohen_f is None:
+            raise PowerBlockedError("missing_effect", "cohen_f richiesto.")
+        return payload.cohen_f
+    if family in {PowerFamily.WILCOXON_MANN_WHITNEY, PowerFamily.WILCOXON_SIGNED_RANK}:
+        if payload.cohen_d is None:
+            raise PowerBlockedError("missing_effect", "cohen_d richiesto per il test di rango.")
+        return payload.cohen_d
+    if family is PowerFamily.LOGRANK:
+        if payload.hazard_ratio is None:
+            raise PowerBlockedError("missing_effect", "hazard_ratio richiesto per il log-rank.")
+        if payload.hazard_ratio == 1.0:
+            raise PowerBlockedError("null_effect", "hazard_ratio = 1: nessun effetto.")
+        return payload.hazard_ratio
     raise PowerBlockedError("unknown_family", f"Famiglia non gestita: {family.value}")
 
 
@@ -229,9 +329,101 @@ def _solve_with_scaled_effect(payload: PowerPlanInput, effect: float) -> SolveRe
             return calc.solve_n_poisson_rate(
                 effect, payload.base_rate, payload.exposure, alpha, target, two_sided, ratio
             )
+        extra = _solve_extra_family(payload, effect, alpha, target, two_sided, ratio)
+        if extra is not None:
+            return extra
     except PowerComputationError as exc:
         raise PowerBlockedError("computation_failed", str(exc)) from exc
     raise PowerBlockedError("unknown_family", f"Famiglia non gestita: {family.value}")
+
+
+def _correlation_alternative(payload: PowerPlanInput, gap: float) -> float:
+    """rho1 a distanza ``gap`` da rho0 nella direzione dichiarata."""
+
+    rho0 = payload.rho0 or 0.0
+    direction = 1.0 if (payload.rho1 or 0.0) >= rho0 else -1.0
+    candidate = rho0 + direction * gap
+    if abs(candidate) > fx.MAX_ABS_RHO:
+        raise PowerBlockedError(
+            "sensitivity_out_of_range",
+            f"Sensitivity fuori dal dominio: rho0={rho0:g}, distanza={gap:g}.",
+        )
+    return candidate
+
+
+def _parent_are(payload: PowerPlanInput) -> float:
+    parent = payload.parent_distribution or fx.ParentDistribution.NORMAL
+    return fx.ARE_BY_PARENT[parent]
+
+
+def _solve_extra_family(
+    payload: PowerPlanInput,
+    effect: float,
+    alpha: float,
+    target: float,
+    two_sided: bool,
+    ratio: float,
+) -> SolveResult | None:
+    """Solver delle famiglie aggiunte; None se la famiglia non e tra queste."""
+
+    family = payload.family
+    if family is PowerFamily.CORRELATION:
+        rho1 = _correlation_alternative(payload, effect)
+        return fx.solve_n_correlation(rho1, alpha, target, two_sided, payload.rho0 or 0.0)
+    if family is PowerFamily.ANCOVA:
+        if payload.n_groups_k is None or payload.n_covariates is None:
+            raise PowerBlockedError(
+                "missing_design", "n_groups_k e n_covariates richiesti per l'ANCOVA."
+            )
+        return fx.solve_n_ancova(
+            payload.n_groups_k, payload.n_covariates, effect, alpha, target, payload.n_tested_q
+        )
+    if family in _RM_EFFECTS:
+        rm_effect = _RM_EFFECTS[family]
+        groups = payload.n_groups_k
+        if groups is None and rm_effect is fx.RmEffect.WITHIN:
+            groups = 1
+        if groups is None or payload.n_measurements_m is None or payload.rm_correlation is None:
+            raise PowerBlockedError(
+                "missing_design",
+                "n_groups_k, n_measurements_m e rm_correlation richiesti per l'ANOVA a misure "
+                "ripetute.",
+            )
+        return fx.solve_n_rm_anova(
+            rm_effect,
+            groups,
+            payload.n_measurements_m,
+            payload.rm_correlation,
+            payload.nonsphericity_epsilon or 1.0,
+            effect,
+            alpha,
+            target,
+        )
+    if family is PowerFamily.WILCOXON_MANN_WHITNEY:
+        return fx.solve_n_wilcoxon_mann_whitney(
+            effect, alpha, target, two_sided, _parent_are(payload), ratio
+        )
+    if family is PowerFamily.WILCOXON_SIGNED_RANK:
+        return fx.solve_n_wilcoxon_signed_rank(
+            effect, alpha, target, two_sided, _parent_are(payload)
+        )
+    if family is PowerFamily.LOGRANK:
+        if payload.event_probability is None:
+            raise PowerBlockedError(
+                "missing_design", "event_probability richiesta per il log-rank."
+            )
+        solved = fx.solve_n_logrank(
+            effect, payload.event_probability, alpha, target, two_sided, ratio
+        )
+        return SolveResult(
+            n_per_group=solved.n_per_group,
+            n_total=solved.n_total,
+            achieved_power=solved.achieved_power,
+            critical_value=solved.critical_value,
+            noncentrality=solved.noncentrality,
+            df=solved.df,
+        )
+    return None
 
 
 def _shift_proportion(p0: float, p1: float, scaled_gap: float) -> float:
@@ -320,6 +512,56 @@ def _effective_alpha(payload: PowerPlanInput) -> float:
     return calc.apply_bonferroni(payload.alpha, payload.multiplicity_m)
 
 
+def preflight_gates(
+    *,
+    family: PowerFamily,
+    endpoint_type: EndpointType,
+    factor_role: FactorRole,
+    contrast_type: ContrastType,
+    assignment_event_id: str | None,
+    exposure_cluster: str | None,
+    sesoi: SesoiRecord | None,
+    repeated_measures: bool,
+    hierarchical_depth: int,
+    cluster: ClusterInfo | None,
+) -> ApplicabilityDecision:
+    """Gate del piano nell'ordine di ``build_power_plan``; fail-closed.
+
+    Endpoint compatibile -> EU gate -> SESOI sulla scala (se presente) ->
+    applicability gate (BLOCKED solleva; SIMULATION_REQUIRED e restituito al
+    chiamante). Usato anche dalle modalita post hoc / sensitivity / compromesso,
+    dove l'effetto puo mancare (sensitivity) e la SESOI non e verificabile.
+    """
+
+    compatible = _COMPATIBLE_ENDPOINTS[family]
+    if endpoint_type not in compatible:
+        raise PowerBlockedError(
+            "endpoint_mismatch",
+            f"Famiglia {family.value} incompatibile con endpoint "
+            f"{endpoint_type.value}: attesi "
+            + ", ".join(sorted(item.value for item in compatible)),
+        )
+    gate = eu_gate(factor_role, contrast_type, assignment_event_id, exposure_cluster)
+    if not gate.eu_countable:
+        raise PowerBlockedError("eu_gate_denied", gate.denial_reason or "EU non conteggiabile.")
+    if sesoi is not None:
+        try:
+            require_sesoi(sesoi, _EFFECT_SCALE[family])
+        except ValueError as exc:
+            raise PowerBlockedError("sesoi_mismatch", str(exc)) from exc
+    cluster_known = cluster is None or cluster.icc is not None
+    applicability = applicability_gate(
+        family,
+        repeated_measures=repeated_measures,
+        hierarchical_depth=hierarchical_depth,
+        cluster_icc_known=cluster_known,
+        has_clustering=cluster is not None,
+    )
+    if applicability.applicability is Applicability.BLOCKED:
+        raise PowerBlockedError("applicability_blocked", applicability.reason)
+    return applicability
+
+
 def build_power_plan(
     payload: PowerPlanInput, *, simulation: SimulationTemplate | None = None
 ) -> PowerPlanCandidate:
@@ -330,37 +572,19 @@ def build_power_plan(
     altrimenti resta il blocco 409 simulation_required (retrocompatibile).
     """
 
-    compatible = _COMPATIBLE_ENDPOINTS[payload.family]
-    if payload.endpoint_type not in compatible:
-        raise PowerBlockedError(
-            "endpoint_mismatch",
-            f"Famiglia {payload.family.value} incompatibile con endpoint "
-            f"{payload.endpoint_type.value}: attesi "
-            + ", ".join(sorted(item.value for item in compatible)),
-        )
-    gate = eu_gate(
-        payload.factor_role,
-        payload.contrast_type,
-        payload.assignment_event_id,
-        payload.exposure_cluster,
-    )
-    if not gate.eu_countable:
-        raise PowerBlockedError("eu_gate_denied", gate.denial_reason or "EU non conteggiabile.")
-    scale = _EFFECT_SCALE[payload.family]
-    try:
-        require_sesoi(payload.sesoi, scale)
-    except ValueError as exc:
-        raise PowerBlockedError("sesoi_mismatch", str(exc)) from exc
-    cluster_known = payload.cluster is None or payload.cluster.icc is not None
-    applicability = applicability_gate(
-        payload.family,
+    applicability = preflight_gates(
+        family=payload.family,
+        endpoint_type=payload.endpoint_type,
+        factor_role=payload.factor_role,
+        contrast_type=payload.contrast_type,
+        assignment_event_id=payload.assignment_event_id,
+        exposure_cluster=payload.exposure_cluster,
+        sesoi=payload.sesoi,
         repeated_measures=payload.repeated_measures,
         hierarchical_depth=payload.hierarchical_depth,
-        cluster_icc_known=cluster_known,
-        has_clustering=payload.cluster is not None,
+        cluster=payload.cluster,
     )
-    if applicability.applicability is Applicability.BLOCKED:
-        raise PowerBlockedError("applicability_blocked", applicability.reason)
+    scale = _EFFECT_SCALE[payload.family]
     if applicability.applicability is Applicability.SIMULATION_REQUIRED:
         if simulation is None:
             raise PowerBlockedError("simulation_required", applicability.reason)
@@ -474,7 +698,7 @@ def build_power_plan(
     cluster_adjustment = _cluster_adjustment(payload, solved.n_total)
     checksum = _canonical_checksum(payload)
     plan_id = f"pp-{checksum[:12]}"
-    per_group_text = ", ".join(str(item) for item in solved.n_per_group)
+    per_group_text = _per_group_text(solved.n_per_group)
     eu_statement = (
         f"EU indipendenti richieste ({payload.experimental_unit_type}): "
         f"{per_group_text} per gruppo, totale {solved.n_total} "
@@ -505,6 +729,14 @@ def build_power_plan(
         sensitivity=tuple(sensitivity),
         cluster_adjustment=cluster_adjustment,
     )
+
+
+def _per_group_text(per_group: tuple[int, ...]) -> str:
+    """Elenco per gruppo; riassunto quando i gruppi sono troppi per il testo."""
+
+    if len(per_group) <= 8:
+        return ", ".join(str(item) for item in per_group)
+    return f"{min(per_group)}-{max(per_group)} in {len(per_group)} gruppi"
 
 
 def _family_caveats(payload: PowerPlanInput, solved: SolveResult) -> list[PowerAssumption]:
@@ -561,6 +793,7 @@ def _family_caveats(payload: PowerPlanInput, solved: SolveResult) -> list[PowerA
                 ),
             )
         )
+    caveats.extend(_extra_family_caveats(payload))
     if payload.family is PowerFamily.POISSON_RATE:
         caveats.append(
             PowerAssumption(
@@ -575,6 +808,80 @@ def _family_caveats(payload: PowerPlanInput, solved: SolveResult) -> list[PowerA
     return caveats
 
 
+def _extra_family_caveats(payload: PowerPlanInput) -> list[PowerAssumption]:
+    """Convenzioni dichiarate delle famiglie aggiunte (sempre nell'output)."""
+
+    family = payload.family
+    caveats: list[PowerAssumption] = []
+    if family is PowerFamily.CORRELATION:
+        caveats.append(
+            PowerAssumption(
+                code="correlation_exact_bivariate_normal",
+                message=(
+                    f"{fx.CORRELATION_CONVENTION} H0: rho = {payload.rho0 or 0.0:g}; "
+                    f"H1: rho = {payload.rho1:g}. Le coppie devono essere unita indipendenti."
+                ),
+            )
+        )
+    if family is PowerFamily.ANCOVA:
+        caveats.append(PowerAssumption(code="ancova_convention", message=fx.ANCOVA_CONVENTION))
+    if family in _RM_EFFECTS:
+        epsilon = payload.nonsphericity_epsilon
+        caveats.append(PowerAssumption(code="rm_anova_gpower_default", message=fx.RM_CONVENTION))
+        caveats.append(
+            PowerAssumption(
+                code="rm_anova_declared_structure",
+                message=(
+                    f"m = {payload.n_measurements_m} misure per unita, correlazione tra misure "
+                    f"rho = {payload.rm_correlation}, epsilon = "
+                    + (f"{epsilon:g}" if epsilon is not None else "1 (sfericita assunta)")
+                    + "; dati completi e bilanciati. Con dati mancanti, gruppi sbilanciati o "
+                    "covarianza non a simmetria composta serve un piano con simulazione."
+                ),
+            )
+        )
+    if family in {PowerFamily.WILCOXON_MANN_WHITNEY, PowerFamily.WILCOXON_SIGNED_RANK}:
+        parent = payload.parent_distribution or fx.ParentDistribution.NORMAL
+        caveats.append(
+            PowerAssumption(
+                code="rank_test_are_method",
+                message=(
+                    f"{fx.RANK_CONVENTION} Distribuzione madre dichiarata: {parent.value} "
+                    f"(ARE = {fx.ARE_BY_PARENT[parent]:.4f})"
+                    + ("" if payload.parent_distribution is not None else ", valore di default")
+                    + "."
+                ),
+            )
+        )
+    if family is PowerFamily.LOGRANK and payload.hazard_ratio is not None:
+        try:
+            events = fx.schoenfeld_events(
+                payload.hazard_ratio,
+                _effective_alpha(payload),
+                payload.target_power,
+                payload.tail is Tail.TWO_SIDED,
+                payload.allocation_ratio,
+            )
+        except PowerComputationError:
+            events = None
+        events_text = (
+            f"Eventi richiesti (Schoenfeld): {math.ceil(events - 1e-9)}. "
+            if events is not None
+            else ""
+        )
+        caveats.append(
+            PowerAssumption(
+                code="logrank_schoenfeld_events",
+                message=(
+                    events_text
+                    + fx.LOGRANK_CONVENTION
+                    + f" Probabilita di evento dichiarata: {payload.event_probability}."
+                ),
+            )
+        )
+    return caveats
+
+
 def solved_method(payload: PowerPlanInput) -> str:
     """Nome metodo per lo statement EU (stesso mapping dell'output)."""
 
@@ -582,10 +889,18 @@ def solved_method(payload: PowerPlanInput) -> str:
 
 
 def _scale_effect(family: PowerFamily, primary: float, multiplier: float) -> float | None:
-    if family in {PowerFamily.MCNEMAR, PowerFamily.LOGISTIC_WALD, PowerFamily.POISSON_RATE}:
+    if family in {
+        PowerFamily.MCNEMAR,
+        PowerFamily.LOGISTIC_WALD,
+        PowerFamily.POISSON_RATE,
+        PowerFamily.LOGRANK,
+    }:
         # Scala sul logaritmo per OR/rapporti (simmetria moltiplicativa).
-        candidate = math.exp(math.log(primary) * multiplier)
-        return candidate if candidate > 0 else None
+        try:
+            candidate = math.exp(math.log(primary) * multiplier)
+        except OverflowError:
+            return None
+        return candidate if 0 < candidate < math.inf else None
     candidate = primary * multiplier
     return candidate if candidate > 0 else None
 

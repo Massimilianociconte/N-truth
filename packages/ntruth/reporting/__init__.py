@@ -362,6 +362,7 @@ def _write_json_schema(schema: dict[str, object], path: Path) -> Path:
     path.write_text(
         json.dumps(schema, indent=2, ensure_ascii=False, sort_keys=True),
         encoding="utf-8",
+        newline="\n",
     )
     return path
 

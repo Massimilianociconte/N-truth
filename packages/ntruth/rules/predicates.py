@@ -314,6 +314,52 @@ def _analysis_finer_or_assignment_unknown(ctx: RuleContext, args: list[str]) -> 
     return _assignment_unknown(ctx, []) or _analysis_finer(ctx, [])
 
 
+@predicate("analysis_finer_than_application")
+def _analysis_finer_than_application(ctx: RuleContext, args: list[str]) -> bool:
+    """L'analisi usa unita piu fini di quelle che hanno ricevuto il fattore.
+
+    Limite deduttivo indipendente dal meccanismo di allocazione: unita che
+    condividono la stessa unita di applicazione condividono il trattamento,
+    quindi non possono essere repliche indipendenti per quel fattore (Lazic
+    2010; Lazic, Clarke-Williams e Munafo 2018). Serve solo il livello di
+    applicazione; l'allocazione puo restare ignota. Un'aggregazione dichiarata
+    che non produce piu righe delle unita di applicazione non crea osservazioni
+    piu fini.
+    """
+    factor = ctx.factor
+    if factor is None or factor.application_level is None:
+        return False
+    application = factor.application_level
+    analytical = ctx.assessment.analytical_unit
+    if analytical is None or not _finer(analytical, application):
+        return False
+    # Una sola unita di analisi per unita di applicazione ("one mouse per cage",
+    # animali stabulati singolarmente): nessuna condivisione del trattamento.
+    if ctx.index.per_parent(analytical, application) == 1 or (
+        application is NodeType.CAGE
+        and analytical is NodeType.ANIMAL
+        and ctx.has_process("individual_housing")
+    ):
+        return False
+    analyzed = ctx.assessment.n_analyzed
+    applied = ctx.index.derived_count(application)
+    aggregated = ctx.has_process("aggregation") or (
+        ctx.assessment.analytical_unit is NodeType.POOL and ctx.has_process("pooling")
+    )
+    return not (aggregated and analyzed is not None and applied is not None and analyzed <= applied)
+
+
+@predicate("model_accounts_for_application_unit")
+def _model_accounts_for_application_unit(ctx: RuleContext, args: list[str]) -> bool:
+    """Il modello dichiara un termine per l'unita che ha ricevuto il fattore."""
+    factor = ctx.factor
+    return (
+        factor is not None
+        and factor.application_level is not None
+        and factor.application_level in ctx.model_levels()
+    )
+
+
 @predicate("observation_finer_than_assignment")
 def _observation_finer(ctx: RuleContext, args: list[str]) -> bool:
     return _finer(ctx.assessment.observational_unit, ctx.assessment.experimental_unit)
@@ -446,6 +492,34 @@ def _exclusions_reported(ctx: RuleContext, args: list[str]) -> bool:
 @predicate("blinding_reported")
 def _blinding_reported(ctx: RuleContext, args: list[str]) -> bool:
     return ctx.has_process("blinding")
+
+
+@predicate("representative_experiment_reported")
+def _representative_experiment_reported(ctx: RuleContext, args: list[str]) -> bool:
+    """Il risultato e presentato da un solo esperimento "rappresentativo"."""
+    return ctx.has_process("representative_experiment")
+
+
+@predicate("control_normalization_reported")
+def _control_normalization_reported(ctx: RuleContext, args: list[str]) -> bool:
+    """I valori sono espressi rispetto al controllo dello stesso esperimento."""
+    return ctx.has_process("control_normalization")
+
+
+@predicate("one_sample_test_reported")
+def _one_sample_test_reported(ctx: RuleContext, args: list[str]) -> bool:
+    """Il confronto e un test contro una costante (1 o 100%)."""
+    return ctx.has_process("one_sample_test")
+
+
+@predicate("multiple_testing_uncorrected")
+def _multiple_testing_uncorrected(ctx: RuleContext, args: list[str]) -> bool:
+    """Test separati per esito/tempo/regione senza correzione ne esito primario.
+
+    L'estrattore rimuove il segnale se il documento dichiara una correzione o
+    un esito primario prespecificato in qualunque paragrafo del disegno.
+    """
+    return ctx.has_process("multiple_testing")
 
 
 @predicate("perfect_confounding")

@@ -3,6 +3,15 @@
 from __future__ import annotations
 
 
+class PowerComputationError(ValueError):
+    """Errore fail-closed del calcolatore di potenza.
+
+    Copre anche gli input fuori dal dominio numerico delle distribuzioni
+    (quantili non rappresentabili in doppia precisione, code non convergenti):
+    l'API li restituisce come errore di input, mai come errore interno.
+    """
+
+
 class PowerBlockedError(ValueError):
     """Piano non emesso: gate negato o input insufficiente (fail-closed)."""
 
@@ -11,4 +20,4 @@ class PowerBlockedError(ValueError):
         self.code = code
 
 
-__all__ = ["PowerBlockedError"]
+__all__ = ["PowerBlockedError", "PowerComputationError"]

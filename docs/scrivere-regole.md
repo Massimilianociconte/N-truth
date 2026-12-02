@@ -89,14 +89,21 @@ Ogni espressione puo essere negata con `not `:
 **Unita e n**
 `assigned_at(X)`, `assigned_at_or_above(X)`, `assigned_at_or_below(X)`,
 `assignment_unknown()`, `analyzed_as(X)`, `measured_on(X)`,
-`analysis_finer_than_assignment()`, `observation_finer_than_assignment()`,
+`analysis_finer_than_assignment()`, `analysis_finer_than_application()`,
+`observation_finer_than_assignment()`,
 `n_independent_unknown()`, `declared_equals_observational()`,
 `declared_exceeds_independent()`, `declared_n_scope_global()`, `multiple_scopes()`,
 `ambiguous_replicate_term()`
 
 **Modello statistico**
 `model_declared()`, `model_is_mixed()`, `model_is_simple()`, `model_accounts_for(X)`,
-`model_accounts_for_assignment()`, `model_accounts_for_experimental_unit()`
+`model_accounts_for_assignment()`, `model_accounts_for_experimental_unit()`,
+`model_accounts_for_application_unit()`
+
+`analysis_finer_than_application()` e un limite deduttivo che non richiede di conoscere
+l'allocazione: osservazioni che condividono l'unita a cui il fattore e applicato (la madre, la
+gabbia, l'animale per il genotipo) condividono il trattamento e non possono essere repliche
+indipendenti per quel fattore. E la premessa di GEN-011 (`ntruth-core@0.4.0`).
 
 `model_accounts_for_assignment()` accetta un termine per l'unita sperimentale **o per un
 livello superiore**: descrive se il modello cita un livello pertinente (GEN-009).
@@ -109,6 +116,8 @@ SC-001, ANI-001, ANI-003) usano il predicato stretto; `0.2.0` resta byte-identic
 **Processo**
 `pooling_present()`, `aggregation_present()`, `repeated_measures_present()`,
 `exclusions_reported()`, `blinding_reported()`, `perfect_confounding()`,
+`representative_experiment_reported()`, `control_normalization_reported()`,
+`one_sample_test_reported()`, `multiple_testing_uncorrected()`,
 `contradiction_unresolved()`, `factor_kind(k)`, `endpoint_unlinked()`
 
 **Completezza**
@@ -123,8 +132,8 @@ Alias dei tipi accettati nelle regole: `Culture`, `Donor`, `Subject`, `Animal`, 
 ## Segnaposto nei messaggi
 
 `{factor}`, `{contrast}`, `{endpoint}`, `{experimental_unit}`, `{observational_unit}`,
-`{analytical_unit}`, `{biological_unit}`, `{n_declared}`, `{n_observational}`,
-`{n_independent}`. Un segnaposto senza valore diventa `non determinato`: un messaggio non
+`{analytical_unit}`, `{biological_unit}`, `{application_unit}`, `{n_declared}`,
+`{n_observational}`, `{n_independent}`, `{n_application_units}`. Un segnaposto senza valore diventa `non determinato`: un messaggio non
 puo affermare piu di quanto il grafo contenga.
 
 ## Vincoli di qualita verificati dai test

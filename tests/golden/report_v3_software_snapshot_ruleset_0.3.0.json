@@ -1,12 +1,12 @@
 {
   "fixture_kind": "deterministic_software_snapshot_not_expert_gold",
-  "content_checksum": "012d7f14e8b1935ead87598ea3697066c421037af6018fe026bbe47c6fc7622e",
+  "content_checksum": "e1cd40f06839f44886f78e61a690796e31051b6347a36826a9b5c1cab42ccee2",
   "projection": {
     "report_id": "rep-16af2904ced0",
     "project_id": "prj-84e9c3c9fa6f",
     "versions": {
       "schema_version": "0.3.0",
-      "parser_version": "0.3.0",
+      "parser_version": "0.5.0",
       "graph_version": "0.3.0",
       "ruleset_id": "ntruth-core",
       "ruleset_version": "0.3.0",
@@ -16,7 +16,7 @@
     "totals": {
       "blocks": 1,
       "compiler_abstained": 1,
-      "alerts": 2,
+      "alerts": 3,
       "critical": 0,
       "insufficient": 1,
       "questions": 5,
@@ -25,8 +25,8 @@
     "summary": {
       "block_id": "blk-158be3cbe930",
       "title": "Materials and Methods",
-      "max_severity": "insufficient",
-      "n_alerts": 2,
+      "max_severity": "medium",
+      "n_alerts": 3,
       "n_questions": 5,
       "n_unresolved_conflicts": 0,
       "assessments_with_independent_n": 0,
@@ -87,6 +87,11 @@
         "risk": "insufficient_information"
       },
       "alerts": [
+        {
+          "rule_id": "GEN-004",
+          "alert_class": "analytical_dependence",
+          "severity": "medium"
+        },
         {
           "rule_id": "GEN-010",
           "alert_class": "design_replication",
@@ -167,9 +172,9 @@
       ],
       "decisive_question_ids": [
         "qst-0d3705fef718",
-        "qst-0f5682597752",
+        "qst-70ca1c0d8fc7",
+        "qst-846938a23e6f",
         "qst-9980f88520bf",
-        "qst-e46b66cd53f1",
         "qst-7c84ad5fac45",
         "qst-cebebdc1f595",
         "qst-7459fe6625b5"

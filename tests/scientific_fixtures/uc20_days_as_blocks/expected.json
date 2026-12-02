@@ -1,0 +1,26 @@
+{
+  "id": "UC20",
+  "description": "Pozzetti randomizzati entro tre giorni: il giorno e un blocco da rappresentare.",
+  "factor": "treatment",
+  "expect": {
+    "allocation_unit_candidate": "Well",
+    "experimental_unit": null,
+    "observational_unit": "Well",
+    "analytical_unit": "Well",
+    "n_declared": 18,
+    "n_observational": 18,
+    "n_independent": null,
+    "inferability": "requires_confirmation",
+    "risk": "insufficient_information",
+    "alerts_include": [
+      "CC-004"
+    ],
+    "alerts_exclude": [
+      "GEN-011",
+      "GEN-013"
+    ],
+    "abstained": true,
+    "unresolved_conflicts": 0
+  },
+  "prd_reference": "Revisione esperta pseudoreplicazione 2026-09-24 (Lazic 2010, 2016; Lazic et al. 2018)"
+}

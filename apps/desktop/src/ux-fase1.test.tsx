@@ -23,8 +23,8 @@ describe("UX Fase 1 — navigazione a gruppi", () => {
     for (const heading of ["Progetta", "Inquadra", "Chiarisci", "Fonti e correzioni", "Condividi"]) {
       expect(screen.getByText(heading)).toBeInTheDocument();
     }
-    expect(screen.getByRole("button", { name: "Progettazione D0" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Elicitazione" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Piano sperimentale" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Domande aperte" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Correzioni" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Esporta" })).toBeInTheDocument();
   });
@@ -32,7 +32,7 @@ describe("UX Fase 1 — navigazione a gruppi", () => {
   it("moves focus to the view heading after navigation", async () => {
     render(<App />);
     enterSyntheticDemo();
-    fireEvent.click(screen.getByRole("button", { name: "Elicitazione" }));
+    fireEvent.click(screen.getByRole("button", { name: "Domande aperte" }));
     await waitFor(() => expect(document.activeElement?.id).toBe("issues-heading"));
     fireEvent.click(screen.getByRole("button", { name: "Grafo" }));
     await waitFor(() => expect(document.activeElement?.id).toBe("graph-heading"));
@@ -71,7 +71,7 @@ describe("UX Fase 1 — tab contestuali L2", () => {
     const counts = screen.getByRole("tab", { name: "Unità e conteggi" });
     fireEvent.click(counts);
     expect(counts).toHaveAttribute("aria-selected", "true");
-    expect(screen.getByText(/CANONICO — registro dei conteggi per replication/)).toBeInTheDocument();
+    expect(screen.getByText(/Conteggi delle unità reali/)).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Target inferenziale" })).not.toBeInTheDocument();
     fireEvent.keyDown(counts, { key: "ArrowRight" });
     const alternatives = screen.getByRole("tab", { name: "Alternative e domande" });
@@ -86,7 +86,7 @@ describe("UX Fase 1 — comprehension gate", () => {
     enterSyntheticDemo();
     fireEvent.click(screen.getByRole("button", { name: "Esperimenti" }));
     openTargetForm();
-    const compile = screen.getByRole("button", { name: /Conferma target ed estimand/ });
+    const compile = screen.getByRole("button", { name: /Conferma a chi si applica e l’effetto da stimare/ });
     expect(compile).toBeDisabled();
     fireEvent.click(screen.getByRole("radio", { name: "Il pozzetto o la cellula dove misuro l'endpoint" }));
     expect(await screen.findByText(/Non ancora: rileggi il feedback e riprova/)).toBeInTheDocument();
@@ -138,7 +138,7 @@ describe("UX Fase 1 — dialog simmetrici", () => {
     render(<App />);
     const trigger = screen.getByRole("button", { name: "Stato e limiti" });
     fireEvent.click(trigger);
-    const dialog = screen.getByRole("dialog", { name: "Limiti e gate" });
+    const dialog = screen.getByRole("dialog", { name: "Stato e limiti" });
     expect(document.activeElement).toBe(screen.getByRole("button", { name: "Chiudi" }));
     // Shift+Tab dal primo elemento riporta all'ultimo (trap).
     fireEvent.keyDown(dialog, { key: "Tab", shiftKey: true });
@@ -147,7 +147,7 @@ describe("UX Fase 1 — dialog simmetrici", () => {
       .filter((button) => !(button as HTMLButtonElement).disabled);
     expect(document.activeElement).toBe(focusable[focusable.length - 1]);
     fireEvent.keyDown(dialog, { key: "Escape" });
-    expect(screen.queryByRole("dialog", { name: "Limiti e gate" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Stato e limiti" })).not.toBeInTheDocument();
     await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
 });

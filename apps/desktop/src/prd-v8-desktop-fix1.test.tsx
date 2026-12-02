@@ -60,14 +60,17 @@ describe("PRD v8 desktop canonical consumer and v7 boundary", () => {
       />,
     );
 
-    expect(screen.getByRole("heading", { name: "ReportBundle v8" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Risultato del disegno" })).toBeInTheDocument();
+    // ADR-0020: the typed report name stays available under technical details.
+    expect(screen.getByText("ReportBundle v8")).toBeInTheDocument();
+    expect(screen.getAllByText("N-Truth non consiglia test statistici").length).toBeGreaterThan(0);
 
     const canonicalReport = V8_RESPONSE.report;
     const claimSet = canonicalReport.claim_sets[0];
     const firstClaim = claimSet.claims[0];
     const secondClaim = claimSet.claims[1];
     const claims = screen.getByRole("region", {
-      name: "Derived claims by inferential query",
+      name: "Conclusioni ricavate per ciascuna domanda",
     });
     const firstClaimArticle = within(claims).getByRole("article", {
       name: `Derived claim ${firstClaim.claim_id} for query ${claimSet.inferential_query_id}`,
@@ -81,14 +84,14 @@ describe("PRD v8 desktop canonical consumer and v7 boundary", () => {
       name: `Derived claim ${secondClaim.claim_id} for query ${claimSet.inferential_query_id}`,
     })).toBeInTheDocument();
 
-    const sources = screen.getByRole("region", { name: "Sources and design context" });
+    const sources = screen.getByRole("region", { name: "Fonti e contesto del disegno" });
     expect(sources).toHaveTextContent(canonicalReport.source_records[0].source_id);
     expect(sources).toHaveTextContent(canonicalReport.source_records[0].source_context);
     expect(sources).toHaveTextContent(canonicalReport.design_record_context.mode);
     expect(sources).toHaveTextContent(
       canonicalReport.design_record_context.planned_design_record.knowledge_state,
     );
-    const resolution = screen.getByRole("region", { name: "Report resolution" });
+    const resolution = screen.getByRole("region", { name: "Stato complessivo del report" });
     expect(resolution).toHaveTextContent(
       canonicalReport.report_resolution.resolution.knowledge_state,
     );
@@ -96,7 +99,7 @@ describe("PRD v8 desktop canonical consumer and v7 boundary", () => {
       String(canonicalReport.report_resolution.resolution.value),
     );
 
-    const adequacy = screen.getByRole("region", { name: "Design adequacy evaluations" });
+    const adequacy = screen.getByRole("region", { name: "Quanto il disegno è adatto alla domanda" });
     const evaluation = canonicalReport.design_adequacy_evaluations[0];
     const adequacyArticle = within(adequacy).getByRole("article", {
       name: `Design adequacy ${evaluation.evaluation_id} for query ${evaluation.inferential_query_id}`,
@@ -104,20 +107,20 @@ describe("PRD v8 desktop canonical consumer and v7 boundary", () => {
     expect(adequacyArticle).toHaveTextContent(evaluation.outcome.knowledge_state);
     expect(firstClaimArticle).not.toContainElement(adequacyArticle);
 
-    const counts = screen.getByRole("region", { name: "Canonical counts" });
+    const counts = screen.getByRole("region", { name: "Conteggi registrati" });
     expect(counts).toHaveTextContent("planned_unit_count");
     expect(counts).toHaveTextContent("experimental_unit_count");
     expect(counts).toHaveTextContent("biological_source_count");
-    const coverage = screen.getByRole("region", { name: "Scenario and profile coverage" });
+    const coverage = screen.getByRole("region", { name: "Cosa copre il modello" });
     expect(coverage).toHaveTextContent("NON_EXHAUSTIVE");
     expect(coverage).toHaveTextContent(canonicalReport.profile_coverage.profile_id);
     expect(coverage).toHaveTextContent("SRR-V8-008");
     const reviewInputs = screen.getByRole("region", {
-      name: "Sensitivities and review questions",
+      name: "Punti sensibili e domande da rivedere",
     });
     expect(reviewInputs).toHaveTextContent(canonicalReport.sensitivities.knowledge_state);
     expect(reviewInputs).toHaveTextContent(canonicalReport.questions[0].text);
-    const handoff = screen.getByRole("region", { name: "Statistical handoff" });
+    const handoff = screen.getByRole("region", { name: "Cosa passare allo statistico" });
     expect(handoff).toHaveTextContent("HANDOFF_ONLY");
     const structural = canonicalReport.statistical_handoff.items.find(
       (item) => item.category === "STRUCTURAL_CONSTRAINT",
@@ -129,7 +132,7 @@ describe("PRD v8 desktop canonical consumer and v7 boundary", () => {
     expect(handoff).toHaveTextContent(String(structural?.evidence_refs[0]));
     expect(handoff).toHaveTextContent(String(unresolved?.category));
     expect(handoff).toHaveTextContent(String(unresolved?.question_ids[0]));
-    const limits = screen.getByRole("region", { name: "Inference limits" });
+    const limits = screen.getByRole("region", { name: "Limiti delle conclusioni" });
     expect(limits).toHaveTextContent(canonicalReport.inference_limits[0]);
   });
 
@@ -174,19 +177,20 @@ describe("PRD v8 desktop canonical consumer and v7 boundary", () => {
     render(<App />);
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     fireEvent.click(screen.getByRole("button", { name: "Importa fonti" }));
-    fireEvent.click(screen.getByRole("radio", { name: "Flusso storico v7 deprecato" }));
-    expect(screen.getByText(/Compatibilità storica v7.*deprecata/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Analizza file esistenti con il vecchio metodo (in dismissione)" }));
+    expect(screen.getByText("Metodo precedente, in dismissione")).toBeInTheDocument();
+    expect(screen.getByText("/v7/analyze")).toBeInTheDocument();
     fireEvent.change(screen.getByRole("textbox", { name: "File o cartella sorgente" }), {
       target: { value: "/tmp/methods.md" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Avvia analisi v7 deprecata" }));
+    fireEvent.click(screen.getByRole("button", { name: "Avvia l’analisi con il vecchio metodo" }));
 
     expect(await screen.findByText("Historical v7 adapter completed.")).toBeInTheDocument();
     const urls = fetchMock.mock.calls.map(([input]) => String(input));
     expect(urls).toContain("/v7/analyze");
     expect(urls).not.toContain("/v1/analyze");
     fireEvent.click(screen.getByRole("button", { name: "Esperimenti" }));
-    expect(screen.getByRole("heading", { name: "Methods e percorso di revisione" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Bozza dei Metodi e cosa rivedere" })).toBeInTheDocument();
     expect(screen.getByText("Revisione richiesta")).toBeInTheDocument();
     expect(screen.queryByText(/ANOVA must never reach/)).not.toBeInTheDocument();
   });

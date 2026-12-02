@@ -1,0 +1,13 @@
+{
+  "schema_version": "ntruth-calibration-plan/1.0.0",
+  "fit_split": "real_development (oggi: validazione P0 solo per ingegneria)",
+  "never_fit_on": ["test", "real_holdout", "external_challenge", "B4 quando usato per selezione"],
+  "per_task": true,
+  "method": "temperature scaling per task (ntruth.training.calibration.fit_temperature), poi soglia di astensione",
+  "threshold_rule": "massima copertura con rischio selettivo <= maximum_risk sul set di calibrazione",
+  "maximum_risk": {"default": 0.10, "critical_fields": 0.02},
+  "minimum_coverage_count": 20,
+  "metrics": ["reliability curve", "ECE (15 bin, solo con >= 100 osservazioni per task)", "Brier", "log loss", "risk-coverage curve", "AURC", "false high-confidence errors (conf >= 0.9 e sbagliato)", "critical error rate", "OOD degradation"],
+  "cli": "ntruth-ml calibrate <confidence-observations.jsonl> --out <dir> --fit-split validation --maximum-risk 0.10",
+  "confidence_is_not_probability": "Le confidenze del modello diventano probabilita solo dopo calibrazione su dati indipendenti dal training."
+}

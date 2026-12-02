@@ -6,7 +6,7 @@
 
 - Fix base: `50d9a8cc77151ec3d08cb40d7da87a3fba0d93d7`
 - Branch: `codex/prd-v8-full-migration-20260808`
-- Worktree: `/Users/massimilianociconte/Documents/N-truth/.worktrees/prd-v8-full-20260808`
+- Worktree: `/Users/massimilianociconte/Documents/Progetti/N-truth/.worktrees/prd-v8-full-20260808`
 - Scope: review findings 1–5 only; Minor finding 6 intentionally unchanged.
 
 ## RED evidence

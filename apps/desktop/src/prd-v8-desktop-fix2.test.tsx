@@ -263,77 +263,77 @@ async function completeGuidedFlow(fetchMock: ReturnType<typeof vi.fn>): Promise<
 
   expect(screen.queryByRole("textbox", { name: /QuickDesignV8Submission JSON/i })).not.toBeInTheDocument();
   expect(screen.getByText("Passo 1 di 5")).toBeInTheDocument();
-  change("Titolo del blocco", "Dose response in cultured cells");
+  change("Titolo dell’esperimento", "Dose response in cultured cells");
   fireEvent.click(screen.getByRole("button", { name: "Continua" }));
 
-  change("Descrizione della fonte", "Primary fibroblast cultures");
-  change("Preparazione", "One culture preparation per donor");
-  change("Tipo unità della fonte biologica", "culture_preparation");
-  change("Unità candidata", "well");
+  change("Origine del materiale biologico", "Primary fibroblast cultures");
+  change("Come è stato preparato", "One culture preparation per donor");
+  change("Unità di origine", "culture_preparation");
+  change("Unità sperimentale candidata", "well");
   fireEvent.click(screen.getByRole("button", { name: "Continua" }));
 
   change("Fattore", "treatment");
   change("Livelli del fattore", "vehicle, drug");
-  change("Contrasto", "vehicle_vs_drug");
+  change("Confronto principale", "vehicle_vs_drug");
   change("Endpoint", "viability");
   change("Timepoint", "T24H");
-  change("Estimand", "mean_difference");
-  change("Popolazione", "cultures_under_protocol_x");
-  change("Livello inferenziale", "culture");
+  change("Effetto da stimare (estimand)", "mean_difference");
+  change("A chi si applica il risultato", "cultures_under_protocol_x");
+  change("Livello a cui trai la conclusione", "culture");
   fireEvent.click(screen.getByRole("button", { name: "Continua" }));
 
-  change("Tipo unità di assegnazione", "well");
-  change("ID unità di assegnazione", "assign-well-01, assign-well-02");
-  change("Tipo unità di applicazione", "well");
-  change("ID unità di applicazione", "application-well-a, application-well-b");
+  change("Unità a cui assegni il trattamento", "well");
+  change("Codici delle unità assegnate", "assign-well-01, assign-well-02");
+  change("Unità su cui applichi il trattamento", "well");
+  change("Codici delle unità trattate", "application-well-a, application-well-b");
   change("Intervento", "drug-batch-2026-08");
-  change("Tipo unità di esposizione effettiva", "plate");
-  change("ID unità esposte", "plate-01");
-  change("Percorso di esposizione", "direct_medium_addition");
-  change("Contenitore di esposizione", "plate-01");
-  change("Razionale interferenza", "A shared plate environment could connect wells.");
-  fireEvent.change(screen.getByRole("combobox", { name: "Interferenza" }), {
+  change("Unità realmente esposta al trattamento", "plate");
+  change("Codici delle unità esposte", "plate-01");
+  change("Come arriva il trattamento", "direct_medium_addition");
+  change("Contenitore durante l’esposizione", "plate-01");
+  change("Spiega la risposta sull’influenza tra unità", "A shared plate environment could connect wells.");
+  fireEvent.change(screen.getByRole("combobox", { name: "Le unità possono influenzarsi a vicenda?" }), {
     target: { value: "POSSIBLE" },
   });
-  fireEvent.change(screen.getByRole("combobox", { name: "Timing assegnazione rispetto all'applicazione" }), {
+  fireEvent.change(screen.getByRole("combobox", { name: "Quando assegni il trattamento rispetto a quando lo applichi?" }), {
     target: { value: "BEFORE" },
   });
   fireEvent.click(screen.getByRole("button", { name: "Continua" }));
 
-  change("Tipo unità pianificata", "well");
+  change("Unità che conti nel piano", "well");
   change("Gruppo 1", "vehicle");
-  change("Coorte gruppo 1", "cohort-vehicle");
-  change("Livello gruppo 1", "vehicle");
-  fireEvent.change(screen.getByRole("spinbutton", { name: "Conteggio gruppo 1" }), {
+  change("Coorte del gruppo 1", "cohort-vehicle");
+  change("Livello del fattore nel gruppo 1", "vehicle");
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Unità nel gruppo 1" }), {
     target: { value: "2" },
   });
   change("Gruppo 2", "drug");
-  change("Coorte gruppo 2", "cohort-drug");
-  change("Livello gruppo 2", "drug");
-  fireEvent.change(screen.getByRole("spinbutton", { name: "Conteggio gruppo 2" }), {
+  change("Coorte del gruppo 2", "cohort-drug");
+  change("Livello del fattore nel gruppo 2", "drug");
+  fireEvent.change(screen.getByRole("spinbutton", { name: "Unità nel gruppo 2" }), {
     target: { value: "2" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Genera anteprima verificabile" }));
+  fireEvent.click(screen.getByRole("button", { name: "Mostra l’anteprima da controllare" }));
 
   expect(await screen.findByText("NON_EXHAUSTIVE")).toBeInTheDocument();
-  expect(screen.getByTestId("preview-authority")).toHaveTextContent("non canonica");
+  expect(screen.getByTestId("preview-authority")).toHaveTextContent("non è il risultato finale e non approva il disegno");
   expect(screen.getByText("factor · factor_levels")).toBeInTheDocument();
   expect(
     screen.getByText("experimental_unit_instances · source_diversity"),
   ).toBeInTheDocument();
-  expect(screen.getByRole("textbox", { name: "Tipo unità pianificata" })).toBeDisabled();
+  expect(screen.getByRole("textbox", { name: "Unità che conti nel piano" })).toBeDisabled();
   expect(screen.getByRole("textbox", { name: "Gruppo 1" })).toBeDisabled();
-  expect(screen.getByRole("textbox", { name: "Coorte gruppo 1" })).toBeDisabled();
-  expect(screen.getByRole("spinbutton", { name: "Conteggio gruppo 1" })).toBeDisabled();
+  expect(screen.getByRole("textbox", { name: "Coorte del gruppo 1" })).toBeDisabled();
+  expect(screen.getByRole("spinbutton", { name: "Unità nel gruppo 1" })).toBeDisabled();
   expect(screen.getAllByRole("radio", { name: /Theory rationale/ })).toHaveLength(3);
   expect(screen.getAllByText(/UNREVIEWED/)).toHaveLength(3);
   expect(screen.getByText(profileKnownGaps.join(" · "))).toBeInTheDocument();
-  expect(screen.getByText("Coda completa · 4")).toBeInTheDocument();
+  expect(screen.getByText("Tutte le domande (4)")).toBeInTheDocument();
   expect(screen.getAllByRole("button", { name: /Scarica/ })).toHaveLength(3);
   fireEvent.click(screen.getAllByRole("radio", { name: /Theory rationale/ })[0]);
-  change("Ruolo del revisore", "researcher");
-  fireEvent.click(screen.getByRole("checkbox", { name: "Ho revisionato questa esatta anteprima" }));
-  fireEvent.click(screen.getByRole("button", { name: "Conferma e compila PRD v8" }));
+  change("Il tuo ruolo", "researcher");
+  fireEvent.click(screen.getByRole("checkbox", { name: "Ho controllato questa anteprima così com’è" }));
+  fireEvent.click(screen.getByRole("button", { name: "Conferma e calcola il risultato" }));
 }
 
 describe("PRD v8 guided desktop flow", () => {
@@ -357,7 +357,7 @@ describe("PRD v8 guided desktop flow", () => {
 
     await completeGuidedFlow(fetchMock);
 
-    expect(await screen.findByRole("heading", { name: "ReportBundle v8" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Risultato del disegno" })).toBeInTheDocument();
     const buildCalls = fetchMock.mock.calls.filter(
       ([input]) => String(input) === "/v8/quick-design/build-submission",
     );
@@ -391,7 +391,9 @@ describe("PRD v8 guided desktop flow", () => {
       screen.queryByText("CONFORMANCE-BUNDLE-AUDIT-BYTES-NOT-A-CAPABILITY"),
     ).not.toBeInTheDocument();
     expect(screen.queryByText("Demo storica · dati sintetici")).not.toBeInTheDocument();
-    expect(screen.getAllByRole("button", { name: /Scarica artefatto/ })).toHaveLength(3);
+    expect(
+      within(screen.getByRole("group", { name: "File da scaricare e versione" })).getAllByRole("button", { name: /^Scarica / }),
+    ).toHaveLength(3);
     expect(screen.getByRole("button", { name: "Importa fonti" })).toHaveFocus();
   });
 

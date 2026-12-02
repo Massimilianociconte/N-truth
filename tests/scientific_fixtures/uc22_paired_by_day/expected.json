@@ -1,0 +1,27 @@
+{
+  "id": "UC22",
+  "description": "Controllo negativo: pozzetti randomizzati entro tre giorni e t-test appaiato per giorno; il blocco e gia nell'analisi e CC-004 non deve scattare.",
+  "factor": "treatment",
+  "expect": {
+    "allocation_unit_candidate": "Well",
+    "experimental_unit": null,
+    "observational_unit": "Well",
+    "analytical_unit": "Well",
+    "n_declared": null,
+    "n_observational": null,
+    "n_independent": null,
+    "inferability": "requires_confirmation",
+    "risk": "insufficient_information",
+    "alerts_include": [
+      "GEN-010"
+    ],
+    "alerts_exclude": [
+      "CC-004",
+      "GEN-011",
+      "GEN-013"
+    ],
+    "abstained": true,
+    "unresolved_conflicts": 0
+  },
+  "prd_reference": "Revisione qualita 2026-09-26: blocco per giorno rappresentato nell'analisi (Lazic 2016, blocking)"
+}

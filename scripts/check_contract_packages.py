@@ -135,7 +135,11 @@ def load_manifest(path: Path) -> dict[str, Any]:
         import yaml  # type: ignore[import-not-found]
     except ImportError:
         return parse_yaml_subset(text)
-    loaded = yaml.safe_load(text)
+    try:
+        loaded = yaml.safe_load(text)
+    except yaml.YAMLError as exc:
+        # Fail closed with a diagnostic, exactly like the subset parser does.
+        raise ValueError(f"manifest is not valid YAML: {exc}") from exc
     if not isinstance(loaded, dict):
         raise ValueError("manifest root must be a mapping")
     return loaded

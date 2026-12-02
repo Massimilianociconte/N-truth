@@ -10,13 +10,14 @@ from __future__ import annotations
 import csv
 import io
 import json
+import re
 from collections.abc import Mapping
 from datetime import datetime, timezone
 from enum import Enum, StrEnum
-from typing import Any, Literal, Self, cast
+from typing import Any, Final, Literal, Self, cast
 
 from pydantic import BaseModel, Field, JsonValue, field_validator, model_validator
-from pydantic_core import TzInfo
+from pydantic_core import PydanticCustomError, TzInfo
 
 from ntruth.derivation_theory.contracts import ConformanceBundle
 from ntruth.derivation_theory.runtime import (
@@ -33,6 +34,15 @@ from ntruth.quick_design.v8 import (
     QuickDesignV8Submission,
     run_quick_design_v8,
     validate_raw_wizard_submission,
+)
+from ntruth.reporting.methods_draft import (
+    MethodsDeclaredText,
+    MethodsPlannedCount,
+    MethodsUnit,
+    MethodsUnitRole,
+    ProspectiveMethodsPlan,
+    SafeMethodsDraft,
+    build_prospective_methods_draft,
 )
 from ntruth.schemas.authority import AuthorityType
 from ntruth.schemas.causal_context import (
@@ -108,6 +118,200 @@ from ntruth.schemas.support import (
 
 GUIDED_SAMPLE_SHEET_MAX_ROWS = 100_000
 GUIDED_QUESTION_PRIORITY_REVIEW_ISSUE_ID = "SRR-V8-025"
+GUIDED_IN_VIVO_UNITS_ERROR_TYPE: Final = "guided_template_in_vivo_units"
+GUIDED_IN_VIVO_PLANNING_AID: Final = (
+    "CLI `ntruth plan-in-vivo`, API POST /v1/prospective/in-vivo/plan"
+)
+# Campi di tipo di unita controllati (allocazione, applicazione, esposizione/misura,
+# conteggio pianificato). La sorgente biologica resta libera: colture primarie da
+# un topo o "mouse embryonic fibroblasts" sono legittime nel modello per colture.
+GUIDED_IN_VIVO_CHECKED_FIELDS: Final[tuple[str, ...]] = (
+    "planned_unit_type",
+    "assignment_unit_type",
+    "application_unit_type",
+    "effective_exposure_unit_type",
+)
+_IN_VIVO_UNIT_TERMS: Final = frozenset(
+    {
+        "animal",
+        "animals",
+        "mouse",
+        "mice",
+        "rat",
+        "rats",
+        "rodent",
+        "rodents",
+        "dam",
+        "dams",
+        "litter",
+        "litters",
+        "pup",
+        "pups",
+        "cage",
+        "cages",
+        "pen",
+        "pens",
+        "animale",
+        "animali",
+        "topo",
+        "topi",
+        "ratto",
+        "ratti",
+        "roditore",
+        "roditori",
+        "madre",
+        "madri",
+        "nidiata",
+        "nidiate",
+        "cucciolo",
+        "cuccioli",
+        "gabbia",
+        "gabbie",
+    }
+)
+# Qualificatori che rendono il termine un aggettivo di origine ("mouse embryonic
+# fibroblasts", "rat hepatocyte culture"): il campo descrive materiale in coltura.
+_CELL_CULTURE_QUALIFIERS: Final = frozenset(
+    {
+        "cell",
+        "cells",
+        "cellula",
+        "cellule",
+        "culture",
+        "cultures",
+        "cultured",
+        "coltura",
+        "colture",
+        "well",
+        "wells",
+        "pozzetto",
+        "pozzetti",
+        "plate",
+        "plates",
+        "piastra",
+        "piastre",
+        "dish",
+        "dishes",
+        "flask",
+        "flasks",
+        "fiasca",
+        "fiasche",
+        "line",
+        "lines",
+        "linea",
+        "linee",
+        "fibroblast",
+        "fibroblasts",
+        "fibroblasti",
+        "embryonic",
+        "embrionale",
+        "embrionali",
+        "hepatocyte",
+        "hepatocytes",
+        "epatociti",
+        "neuron",
+        "neurons",
+        "neuroni",
+        "organoid",
+        "organoids",
+        "organoidi",
+        "explant",
+        "explants",
+        "espianto",
+        "espianti",
+        "slice",
+        "slices",
+        "fettine",
+        "tissue",
+        "tissues",
+        "tessuto",
+        "tessuti",
+        "primary",
+        "primaria",
+        "primarie",
+        "primari",
+        "derived",
+        "derivata",
+        "derivate",
+        "derivati",
+        "mef",
+        "mefs",
+        "ipsc",
+        "ipscs",
+        "spheroid",
+        "spheroids",
+        "sferoidi",
+        "coverslip",
+        "coverslips",
+        "isolate",
+        "isolates",
+        "isolati",
+    }
+)
+_UNIT_TOKEN: Final = re.compile(r"[^\W\d_]+")
+
+
+def in_vivo_unit_terms(value: str | None) -> tuple[str, ...]:
+    """In-vivo unit words in one unit-type value, unless cell-culture qualifiers follow.
+
+    Tokenizza su spazi, ``_``, ``-``, cifre e punteggiatura: ``dam_cage`` e ``dam``
+    + ``cage``; ``damage``, ``rate``, ``open`` non sono termini in vivo.
+    """
+
+    if value is None:
+        return ()
+    tokens = _UNIT_TOKEN.findall(value.casefold())
+    if any(token in _CELL_CULTURE_QUALIFIERS for token in tokens):
+        return ()
+    return tuple(dict.fromkeys(token for token in tokens if token in _IN_VIVO_UNIT_TERMS))
+
+
+def guided_in_vivo_unit_findings(
+    unit_values: Mapping[str, str | None],
+) -> tuple[tuple[str, tuple[str, ...]], ...]:
+    """(field, terms) for the checked unit-type fields that name in-vivo units."""
+
+    findings: list[tuple[str, tuple[str, ...]]] = []
+    for field_name in GUIDED_IN_VIVO_CHECKED_FIELDS:
+        terms = in_vivo_unit_terms(unit_values.get(field_name))
+        if terms:
+            findings.append((field_name, terms))
+    return tuple(findings)
+
+
+def _in_vivo_units_error(
+    findings: tuple[tuple[str, tuple[str, ...]], ...],
+) -> PydanticCustomError:
+    fields = tuple(field_name for field_name, _ in findings)
+    terms = tuple(dict.fromkeys(term for _, found in findings for term in found))
+    field_text = ", ".join(fields)
+    term_text = ", ".join(terms)
+    message_en = (
+        "This guided template is for cell cultures only (simple_cell_culture). The unit "
+        f"fields {field_text} name in-vivo units ({term_text}), so the result would be "
+        "labelled as a cell-culture design. Use the in-vivo planning aid instead "
+        f"({GUIDED_IN_VIVO_PLANNING_AID}). The biological source may still name an "
+        "animal, for example mouse embryonic fibroblasts."
+    )
+    message_it = (
+        "Questo modello guidato vale solo per colture cellulari (simple_cell_culture). "
+        f"I campi di unità {field_text} indicano unità in vivo ({term_text}): il "
+        "risultato verrebbe etichettato come disegno su colture. Usa lo strumento di "
+        f"pianificazione in vivo ({GUIDED_IN_VIVO_PLANNING_AID}). La sorgente biologica "
+        "può comunque nominare un animale, per esempio fibroblasti embrionali di topo."
+    )
+    return PydanticCustomError(
+        GUIDED_IN_VIVO_UNITS_ERROR_TYPE,
+        f"{message_it} / {message_en}",
+        {
+            "template_id": "simple_cell_culture",
+            "fields": list(fields),
+            "terms": list(terms),
+            "planning_aid": GUIDED_IN_VIVO_PLANNING_AID,
+            "message_it": message_it,
+            "message_en": message_en,
+        },
+    )
 
 
 def _canonical_confirmation_datetime(value: datetime) -> datetime:
@@ -298,6 +502,20 @@ class GuidedQuickDesignDraft(KernelModel):
             normalized_levels
         ):
             raise ValueError("planned groups must map one-to-one to the declared factor levels")
+        return self
+
+    @model_validator(mode="after")
+    def _cell_culture_units_only(self) -> Self:
+        """BUG 1: in-vivo unit types would be silently labelled ``simple_cell_culture``."""
+
+        findings = guided_in_vivo_unit_findings(
+            {
+                field_name: cast(GuidedTextAnswer, getattr(self, field_name)).value
+                for field_name in GUIDED_IN_VIVO_CHECKED_FIELDS
+            }
+        )
+        if findings:
+            raise _in_vivo_units_error(findings)
         return self
 
 
@@ -992,9 +1210,143 @@ def _question_queue(
     return tuple(questions)
 
 
+def _guided_text(answer: GuidedTextAnswer) -> str | None:
+    return answer.value if answer.status is GuidedAnswerStatus.PROVIDED else None
+
+
+def guided_methods_draft(
+    draft: GuidedQuickDesignDraft,
+    *,
+    query_id: str | None = None,
+) -> SafeMethodsDraft:
+    """Structured Methods draft for the cell-culture guided builder, via ``safe_methods``.
+
+    Le unita sono dichiarate, mai derivate; randomizzazione e blinding non hanno
+    campi nel draft guidato (il client desktop verifica le chiavi esatte del
+    draft) e restano ``[NOT_REPORTED: ...]``. I conteggi citano i record
+    ``COUNT-PLANNED-QD`` che la conferma crea nel registro canonico.
+    """
+
+    if query_id is None:
+        _, query_id = _draft_ids(draft)
+    timing = (
+        draft.assignment_to_application_timing.relation.value
+        if draft.assignment_to_application_timing.relation is not None
+        else None
+    )
+    plan = ProspectiveMethodsPlan(
+        context_en="guided cell-culture template (simple_cell_culture)",
+        context_it="modello guidato per colture cellulari (simple_cell_culture)",
+        factor_id=draft.factor_id,
+        factor_levels=draft.factor_levels,
+        contrast_id=draft.contrast_id,
+        endpoint_id=draft.endpoint_id,
+        timepoint_id=draft.timepoint_id,
+        source_texts=(
+            MethodsDeclaredText(
+                key="source_description",
+                label_en="Source",
+                label_it="Sorgente",
+                text=_guided_text(draft.source_description),
+            ),
+            MethodsDeclaredText(
+                key="preparation_description",
+                label_en="Preparation",
+                label_it="Preparazione",
+                text=_guided_text(draft.preparation_description),
+            ),
+        ),
+        units=(
+            MethodsUnit(
+                role=MethodsUnitRole.ALLOCATION,
+                unit_type=_guided_text(draft.assignment_unit_type),
+                ids=draft.assignment_unit_ids.values,
+            ),
+            MethodsUnit(
+                role=MethodsUnitRole.APPLICATION,
+                unit_type=_guided_text(draft.application_unit_type),
+                ids=draft.application_unit_ids.values,
+            ),
+            MethodsUnit(
+                role=MethodsUnitRole.EXPOSURE,
+                unit_type=_guided_text(draft.effective_exposure_unit_type),
+                ids=draft.exposed_unit_ids.values,
+            ),
+            MethodsUnit(role=MethodsUnitRole.MEASURED_ON, unit_type=None),
+            MethodsUnit(
+                role=MethodsUnitRole.CANDIDATE,
+                unit_type=_guided_text(draft.candidate_unit_type),
+            ),
+            MethodsUnit(
+                role=MethodsUnitRole.BIOLOGICAL_SOURCE,
+                unit_type=_guided_text(draft.biological_source_unit_type),
+            ),
+            MethodsUnit(
+                role=MethodsUnitRole.PLANNED_COUNT,
+                unit_type=_guided_text(draft.planned_unit_type),
+            ),
+        ),
+        unit_details=(
+            MethodsDeclaredText(
+                key="intervention_id",
+                label_en="Intervention",
+                label_it="Intervento",
+                text=_guided_text(draft.intervention_id),
+            ),
+            MethodsDeclaredText(
+                key="exposure_pathway",
+                label_en="Exposure pathway",
+                label_it="Via di esposizione",
+                text=_guided_text(draft.exposure_pathway),
+            ),
+            MethodsDeclaredText(
+                key="exposure_container",
+                label_en="Exposure container",
+                label_it="Contenitore di esposizione",
+                text=_guided_text(draft.exposure_container),
+            ),
+            MethodsDeclaredText(
+                key="assignment_to_application_timing",
+                label_en="Assignment relative to application",
+                label_it="Assegnazione rispetto all'applicazione",
+                text=timing,
+            ),
+            MethodsDeclaredText(
+                key="interference_status",
+                label_en="Interference status",
+                label_it="Stato di interferenza",
+                text=f"{draft.interference.status.value} ({draft.interference.rationale})",
+            ),
+        ),
+        planned_counts=tuple(
+            MethodsPlannedCount(
+                count_ref=f"count:{stable_id('COUNT-PLANNED-QD', query_id, group.group_id)}",
+                group_id=group.group_id,
+                factor_level=group.factor_level,
+                cohort_id=_guided_text(group.cohort_id),
+                count=group.planned_count,
+                unit_type=_guided_text(draft.planned_unit_type),
+            )
+            for group in draft.planned_groups
+        ),
+        scope_en=(
+            "Experimental-unit identity, independence, interference consequences and "
+            "design adequacy are not inferred by this draft; they remain open for the "
+            "verified derivation pipeline"
+        ),
+        scope_it=(
+            "Identità dell'unità sperimentale, indipendenza, conseguenze dell'interferenza "
+            "e adeguatezza del disegno non sono inferite da questa bozza; restano aperte "
+            "per la pipeline di derivazione verificata"
+        ),
+    )
+    return build_prospective_methods_draft(plan, language="en")
+
+
 def _artifact_previews(
     draft: GuidedQuickDesignDraft,
     block_id: str,
+    query_id: str,
 ) -> tuple[ProspectiveArtifact, ...]:
     stream = io.StringIO(newline="")
     writer = csv.writer(stream, lineterminator="\n")
@@ -1027,47 +1379,7 @@ def _artifact_previews(
                     "planned",
                 )
             )
-    source = draft.source_description.value or f"UNKNOWN ({draft.source_description.rationale})"
-    preparation = draft.preparation_description.value or (
-        f"UNKNOWN ({draft.preparation_description.rationale})"
-    )
-    assignment = draft.assignment_unit_type.value or "UNKNOWN"
-    application = draft.application_unit_type.value or "UNKNOWN"
-    exposure = draft.effective_exposure_unit_type.value or "UNKNOWN"
-    assignment_ids = ", ".join(draft.assignment_unit_ids.values) or "UNKNOWN"
-    application_ids = ", ".join(draft.application_unit_ids.values) or "UNKNOWN"
-    exposed_ids = ", ".join(draft.exposed_unit_ids.values) or "UNKNOWN"
-    intervention = draft.intervention_id.value or "UNKNOWN"
-    pathway = draft.exposure_pathway.value or "UNKNOWN"
-    container = draft.exposure_container.value or "UNKNOWN"
-    timing = (
-        draft.assignment_to_application_timing.relation.value
-        if draft.assignment_to_application_timing.relation is not None
-        else "UNKNOWN"
-    )
-    methods = (
-        "# Prospective Methods draft\n\n"
-        f"Source/preparation (user reviewed): {source}; {preparation}.\n\n"
-        f"Planned factor `{draft.factor_id}` compares "
-        f"{', '.join(draft.factor_levels)} for endpoint `{draft.endpoint_id}` at "
-        f"`{draft.timepoint_id}`.\n\n"
-        f"Assignment unit: {assignment}. Application unit: {application}. "
-        f"Effective exposure unit: {exposure}. Assignment relative to application: "
-        f"{timing}.\n\n"
-        f"Assignment unit IDs: {assignment_ids}. Application unit IDs: {application_ids}. "
-        f"Exposed unit IDs: {exposed_ids}.\n\n"
-        f"Intervention: {intervention}. Exposure pathway: {pathway}. Exposure container: "
-        f"{container}. User-reviewed interference status: {draft.interference.status.value} "
-        f"({draft.interference.rationale}).\n\n"
-        "Lifecycle cohort IDs by planned group (user reviewed): "
-        + ", ".join(
-            f"{group.group_id}={group.cohort_id.value or 'UNKNOWN'}"
-            for group in draft.planned_groups
-        )
-        + ".\n\n"
-        "Experimental-unit identity, independence, interference consequences and design "
-        "adequacy are not inferred by this draft. Counts below are planned counts only.\n"
-    )
+    methods = guided_methods_draft(draft, query_id=query_id).markdown
     convention = f"{block_id} / <group_id>-<three-digit planned index>"
     return (
         build_prospective_artifact(
@@ -1185,7 +1497,7 @@ def _build_preview_parts(
         assignment_event_id=assignment_event_id,
     )
     queue = _question_queue(bundle, predicates, query_id=query_id)
-    artifacts = _artifact_previews(draft, block_id)
+    artifacts = _artifact_previews(draft, block_id, query_id)
     provided = tuple(
         sorted(
             predicate_id
@@ -2030,10 +2342,15 @@ def build_guided_quick_design(
     )
 
 
+@within_pipeline_verification_scope
 def run_confirmed_guided_quick_design(
     response: GuidedQuickDesignBuildResponse,
 ) -> QuickDesignV8Result:
-    """Return the result already executed atomically by guided CONFIRM."""
+    """Return the result already executed atomically by guided CONFIRM.
+
+    The full re-validation runs inside one verification scope: byte-identical
+    nested content is re-executed once instead of once per enclosing record.
+    """
 
     response = GuidedQuickDesignBuildResponse.model_validate(response.model_dump(mode="python"))
     if (

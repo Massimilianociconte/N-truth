@@ -3,12 +3,14 @@ import {
   ArrowDownToLine,
   Beaker,
   BookOpen,
+  Calculator,
   Check,
   ChevronRight,
   CircleHelp,
   ClipboardList,
   Database,
   Download,
+  FileSearch,
   FileText,
   FolderOpen,
   GitBranch,
@@ -17,6 +19,7 @@ import {
   Languages,
   Link2,
   LoaderCircle,
+  PawPrint,
   PencilLine,
   Redo2,
   RotateCcw,
@@ -60,6 +63,19 @@ import {
 } from "./QuickDesignWizard";
 import { SpanLocator, refinementPatchEntry, type SpanRefinement } from "./SpanLocator";
 import { ProspectiveD0Workspace } from "./d0/ProspectiveD0Workspace";
+import { InVivoPlanner } from "./invivo/InVivoPlanner";
+import { PaperCheck } from "./papercheck/PaperCheck";
+import { PowerCalculator } from "./power/PowerCalculator";
+import { initialUiLanguage, saveLanguagePreference, type UiLanguage } from "./language";
+import {
+  artifactLabel,
+  EPISTEMIC_BOUNDARY_EN,
+  PlainTyped,
+  REPORT_RESOLUTION_TEXT,
+  TechnicalDetails,
+  TechToken,
+  TYPED_STATE_LABEL,
+} from "./plainLanguage";
 import {
   clearCheckpoint,
   loadCheckpoint,
@@ -79,6 +95,7 @@ import type {
   GraphRelation,
   KnowledgeValue,
   PrivacyAudit,
+  ProcessFact,
   QuickDesignV8Response,
   Report,
   Severity,
@@ -94,33 +111,70 @@ type View =
   | "graph"
   | "questions"
   | "corrections"
-  | "export";
+  | "export"
+  | "power"
+  | "invivo"
+  | "papercheck";
 
-const NAVIGATION: Array<{ id: View; it: string; en: string; icon: Icon }> = [
-  { id: "prospective", it: "Progettazione D0", en: "D0 design", icon: ClipboardList },
-  { id: "project", it: "Progetto", en: "Project", icon: FolderOpen },
-  { id: "documents", it: "Documenti", en: "Documents", icon: FileText },
-  { id: "experiments", it: "Esperimenti", en: "Experiments", icon: Beaker },
-  { id: "graph", it: "Grafo", en: "Graph", icon: GitBranch },
-  { id: "questions", it: "Elicitazione", en: "Elicitation", icon: CircleHelp },
-  { id: "corrections", it: "Correzioni", en: "Corrections", icon: PencilLine },
-  { id: "export", it: "Esporta", en: "Export", icon: ArrowDownToLine },
+type NavItem = {
+  id: View;
+  it: string;
+  en: string;
+  icon: Icon;
+  /** Riga semplice mostrata come title: dice a cosa serve la sezione. */
+  hint: { it: string; en: string };
+};
+
+/** Voci di navigazione. Per aggiungere una sezione (es. "Potenza / Power"):
+ * nuova voce qui, id nel tipo View, posto in NAV_GROUPS e heading in focusId. */
+const NAVIGATION: NavItem[] = [
+  { id: "prospective", it: "Piano sperimentale", en: "Experiment plan", icon: ClipboardList,
+    hint: { it: "Progetta prima di eseguire: domanda, unità, piano", en: "Design before running: question, units, plan" } },
+  { id: "project", it: "Progetto", en: "Project", icon: FolderOpen,
+    hint: { it: "Riepilogo del progetto e stato di revisione", en: "Project summary and review status" } },
+  { id: "documents", it: "Documenti", en: "Documents", icon: FileText,
+    hint: { it: "Testi di origine e passaggi citabili", en: "Source texts and quotable passages" } },
+  { id: "experiments", it: "Esperimenti", en: "Experiments", icon: Beaker,
+    hint: { it: "Blocchi sperimentali da rivedere", en: "Experiment blocks to review" } },
+  { id: "graph", it: "Grafo", en: "Graph", icon: GitBranch,
+    hint: { it: "Schema ricostruito del disegno", en: "Reconstructed design diagram" } },
+  { id: "questions", it: "Domande aperte", en: "Open questions", icon: CircleHelp,
+    hint: { it: "Domande da chiarire, bloccanti e informative", en: "Questions to clarify, blocking and informative" } },
+  { id: "corrections", it: "Correzioni", en: "Corrections", icon: PencilLine,
+    hint: { it: "Correzioni proposte: restano proposte, non dati verificati", en: "Proposed corrections: they stay proposals, not verified data" } },
+  { id: "export", it: "Esporta", en: "Export", icon: ArrowDownToLine,
+    hint: { it: "Controlli di dominio e privacy, poi salvataggio su questo computer", en: "Domain and privacy checks, then save on this computer" } },
+  { id: "power", it: "Potenza", en: "Power", icon: Calculator,
+    hint: { it: "Quante unità servono, effetto minimo, potenza con N dato", en: "How many units, smallest effect, power with a given N" } },
+  { id: "invivo", it: "Piano in vivo", en: "In-vivo plan", icon: PawPrint,
+    hint: { it: "Sample sheet, randomizzazione e Metodi per esperimenti su animali", en: "Sample sheet, randomisation and Methods for animal experiments" } },
+  { id: "papercheck", it: "Controlla un articolo", en: "Check a paper", icon: FileSearch,
+    hint: { it: "Coerenza delle statistiche riportate e aiuto ARRIVE", en: "Consistency of reported statistics and ARRIVE aid" } },
 ];
 
-/** Raggruppamento visivo Fase 1: 5 gruppi percepiti, 8 bottoni invariati.
- * Nessun cambio di id/label/aria-label/onClick/ordine/tab-order. */
+/** Strumenti autonomi: raggiungibili sempre, anche senza progetto o demo. */
+const TOOL_VIEWS: readonly View[] = ["power", "invivo", "papercheck"];
+const isToolView = (view: View): boolean => TOOL_VIEWS.includes(view);
+
+const VIEW_IDS: readonly View[] = NAVIGATION.map((item) => item.id);
+const isView = (value: string | null): value is View =>
+  value !== null && (VIEW_IDS as readonly string[]).includes(value);
+
+/** Raggruppamento visivo Fase 1: 5 gruppi percepiti, 8 bottoni invariati
+ * (id/label/aria-label/onClick e ordine relativo). Gli strumenti autonomi stanno
+ * subito dopo "Progetta": senza progetto sono le uniche voci attive insieme al
+ * piano, quindi restano visibili senza scorrere la barra laterale. */
 const NAV_GROUPS: Array<{ key: string; it: string; en: string; ids: View[] }> = [
   { key: "design", it: "Progetta", en: "Design", ids: ["prospective"] },
+  { key: "tools", it: "Strumenti", en: "Tools", ids: ["power", "invivo", "papercheck"] },
   { key: "frame", it: "Inquadra", en: "Frame", ids: ["project", "experiments"] },
   { key: "clarify", it: "Chiarisci", en: "Clarify", ids: ["questions", "graph"] },
   { key: "sources", it: "Fonti e correzioni", en: "Sources & corrections", ids: ["documents", "corrections"] },
   { key: "share", it: "Condividi", en: "Share", ids: ["export"] },
 ];
 
-const NAV_BY_ID: Record<View, { id: View; it: string; en: string; icon: Icon }> =
-  Object.fromEntries(NAVIGATION.map((item) => [item.id, item])) as Record<
-    View, { id: View; it: string; en: string; icon: Icon }
-  >;
+const NAV_BY_ID: Record<View, NavItem> =
+  Object.fromEntries(NAVIGATION.map((item) => [item.id, item])) as Record<View, NavItem>;
 
 const SEVERITY_LABEL: Record<Severity, string> = {
   critical: "Critica",
@@ -256,6 +310,9 @@ function focusId(view: View): string {
     questions: "issues-heading",
     corrections: "correction-heading",
     export: "export-heading",
+    power: "power-heading",
+    invivo: "invivo-heading",
+    papercheck: "papercheck-heading",
   }[view];
 }
 
@@ -273,22 +330,38 @@ function WelcomeHome({
   const it = language === "it";
   return (
     <section className="welcome" aria-labelledby="welcome-heading">
-      <p className="welcome-kicker">{it ? "Compilatore locale · un solo Mac" : "Local compiler · this Mac only"}</p>
       <h1 id="welcome-heading">{it ? "Chiarisci il disegno prima di contare l’n." : "Settle the design before you count n."}</h1>
       <p className="welcome-lead">
         {it
-          ? "N-Truth registra fatti, lacune e claim. Non approva un esperimento e non sostituisce un biostatistico."
-          : "N-Truth records facts, gaps and claims. It does not approve an experiment and does not replace a biostatistician."}
+          ? "N-Truth annota cosa sai dell’esperimento, cosa manca e cosa vuoi affermare. Non approva l’esperimento e non sostituisce un biostatistico."
+          : "N-Truth records what you know about the experiment, what is missing and what you want to claim. It does not approve the experiment and does not replace a biostatistician."}
       </p>
-      <ul className="welcome-pins" aria-label={it ? "Stato scientifico" : "Scientific status"}>
-        <li><strong>HANDOFF_ONLY</strong>{it ? "nessun test statistico consigliato" : "no statistical test is recommended"}</li>
-        <li><strong>NOT_STARTED</strong>{it ? "validazione scientifica non iniziata" : "scientific validation has not started"}</li>
-        <li><strong>HOLD</strong>{it ? "training e External Challenge fermi" : "training and External Challenge remain held"}</li>
+      <p className="welcome-local">
+        {it
+          ? "Tutto resta su questo computer: nessun file viene caricato online."
+          : "Everything stays on this computer: no file is uploaded."}
+      </p>
+      <ul className="welcome-pins" aria-label={it ? "Cosa N-Truth non fa ancora" : "What N-Truth does not do yet"}>
+        <li>
+          <strong>{it ? "Non consiglia test statistici" : "Does not recommend statistical tests"}</strong>
+          <span>{it ? "Prepara le informazioni da consegnare al tuo statistico." : "It prepares the information to hand to your statistician."}</span>
+          <TechToken>HANDOFF_ONLY</TechToken>
+        </li>
+        <li>
+          <strong>{it ? "Validazione scientifica non iniziata" : "Scientific validation not started"}</strong>
+          <span>{it ? "Le indicazioni dello strumento non sono ancora state validate." : "The tool’s output has not been validated yet."}</span>
+          <TechToken>NOT_STARTED</TechToken>
+        </li>
+        <li>
+          <strong>{it ? "Addestramento del modello in pausa" : "Model training on hold"}</strong>
+          <span>{it ? "Anche la valutazione esterna è ferma." : "External evaluation is paused too."}</span>
+          <TechToken>HOLD</TechToken>
+        </li>
       </ul>
       <p className="welcome-honesty">
         {it
-          ? "La determinabilità non è approvazione del disegno. Un’anteprima del browser non è il risultato canonico Python."
-          : "Determinability is not design approval. A browser preview is not the canonical Python result."}
+          ? "Poter ricavare l’unità sperimentale e l’n non significa che il disegno sia approvato. L’anteprima che vedi mentre compili è un controllo rapido, non il risultato finale."
+          : "Being able to work out the experimental unit and n does not mean the design is approved. The preview you see while filling in is a quick check, not the final result."}
       </p>
       <div className="welcome-actions">
         <button type="button" className="button primary" onClick={onStartDesign}>
@@ -301,11 +374,11 @@ function WelcomeHome({
       <p className="welcome-next">
         {apiState === "online"
           ? it
-            ? "Passo successivo: compila in Quick Design. Il PREVIEW resta non canonico finché non confermi."
-            : "Next: compile in Quick Design. PREVIEW stays non-canonical until you confirm."
+            ? "Passo successivo: descrivi l’esperimento nei passi guidati. Vedrai un’anteprima da controllare; il risultato definitivo arriva solo quando confermi."
+            : "Next: describe the experiment in the guided steps. You will see a preview to check; the final result is produced only when you confirm."
           : it
-            ? "API offline. Puoi aprire la demo sintetica, oppure avvia ntruth-api per compilare."
-            : "API offline. Open the synthetic demo, or start ntruth-api to compile."}
+            ? <>Il motore di calcolo locale non è attivo. Puoi aprire la demo sintetica, oppure avviarlo con il comando <code>ntruth-api</code>.</>
+            : <>The local engine is not running. Open the synthetic demo, or start it with the <code>ntruth-api</code> command.</>}
       </p>
     </section>
   );
@@ -337,7 +410,7 @@ function StatusSheet({
     if (event.key !== "Tab" || !dialogRef.current) return;
     const focusable = Array.from(
       dialogRef.current.querySelectorAll<HTMLElement>(
-        "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
+        "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), details > summary, [tabindex]:not([tabindex='-1'])",
       ),
     ).filter((element) => !element.hasAttribute("hidden"));
     if (!focusable.length) return;
@@ -368,21 +441,33 @@ function StatusSheet({
         <div className="dialog-header">
           <div>
             <span className="eyebrow">{it ? "Stato del prodotto" : "Product status"}</span>
-            <h2 id="status-title">{it ? "Limiti e gate" : "Limits and gates"}</h2>
+            <h2 id="status-title">{it ? "Stato e limiti" : "Status and limits"}</h2>
           </div>
           <button ref={closeButtonRef} type="button" aria-label={it ? "Chiudi" : "Close"} onClick={onClose}><X size={20} /></button>
         </div>
         <div className="status-sheet-body">
-          <dl className="v8-definition-grid">
-            <div><dt>API</dt><dd>{apiState === "online" ? (it ? "loopback attiva" : "loopback online") : apiState === "offline" ? (it ? "non raggiungibile" : "unreachable") : (it ? "verifica…" : "checking…")}</dd></div>
-            <div><dt>Validazione scientifica</dt><dd>NOT_STARTED</dd></div>
-            <div><dt>Training / External Challenge</dt><dd>HOLD</dd></div>
-            <div><dt>Modulo statistico</dt><dd>HANDOFF_ONLY</dd></div>
+          <dl className="v8-definition-grid status-grid">
+            <div>
+              <dt>{it ? "Motore di calcolo locale" : "Local engine"}</dt>
+              <dd>{apiState === "online" ? (it ? "Attivo su questo computer" : "Running on this computer") : apiState === "offline" ? (it ? "Non raggiungibile" : "Unreachable") : (it ? "Verifica…" : "Checking…")}</dd>
+            </div>
+            <div>
+              <dt>{it ? "Validazione scientifica" : "Scientific validation"}</dt>
+              <dd>{it ? "Non iniziata" : "Not started"} <TechToken>NOT_STARTED</TechToken></dd>
+            </div>
+            <div>
+              <dt>{it ? "Addestramento del modello e valutazione esterna" : "Model training and external evaluation"}</dt>
+              <dd>{it ? "In pausa" : "On hold"} <TechToken>HOLD</TechToken></dd>
+            </div>
+            <div>
+              <dt>{it ? "Consigli statistici" : "Statistical advice"}</dt>
+              <dd>{it ? "Nessun test consigliato: solo informazioni per lo statistico" : "No test is recommended: only information for the statistician"} <TechToken>HANDOFF_ONLY</TechToken></dd>
+            </div>
           </dl>
           <p>
             {it
-              ? "Questi gate non si aprono da questa schermata. Completeness strutturale non è verità biologica."
-              : "These gates cannot be opened from this screen. Structural completeness is not biological truth."}
+              ? "Questi limiti non si possono sbloccare da qui. Un disegno descritto in modo completo non è per questo biologicamente corretto, e poter ricavare l’unità sperimentale e l’n non significa che il disegno sia approvato."
+              : "These limits cannot be lifted from here. A fully described design is not therefore biologically right, and being able to work out the experimental unit and n does not mean the design is approved."}
           </p>
           {disclaimer && <p className="status-disclaimer">{disclaimer}</p>}
           {onCloseProject && (
@@ -394,12 +479,12 @@ function StatusSheet({
                   onCloseProject();
                 }}
               >
-                {language === "it" ? "Chiudi progetto e torna alla welcome" : "Close project and return to welcome"}
+                {language === "it" ? "Chiudi il progetto e torna alla pagina iniziale" : "Close the project and return to the start page"}
               </button>
               <small>
                 {language === "it"
-                  ? "Elimina il checkpoint locale di questa sessione."
-                  : "Clears this session's local checkpoint."}
+                  ? "Cancella il salvataggio automatico di questa sessione su questo computer."
+                  : "Deletes this session's automatic save on this computer."}
               </small>
             </div>
           )}
@@ -568,6 +653,74 @@ function PrivacyGate({
 
 /** Schermata Elicitazione: solo chiarire ciò che sblocca una decisione.
  * Read-only: il form target vive solo in Esperimenti, qui solo link. */
+/** Processi prodotti dal ricalcolo delle statistiche riportate (t, F, chi2, r, z). */
+export const REPORTED_STATISTIC_KINDS: Record<string, { it: string; en: string; tone: "high" | "medium" }> = {
+  reported_statistic_decision_error: {
+    it: "Errore di decisione",
+    en: "Decision error",
+    tone: "high",
+  },
+  reported_df_exceeds_declared_units: {
+    it: "Gradi di libertà oltre le unità dichiarate",
+    en: "Degrees of freedom exceed declared units",
+    tone: "high",
+  },
+  reported_statistic_inconsistent: {
+    it: "p incoerente",
+    en: "Inconsistent p",
+    tone: "medium",
+  },
+};
+
+export function ReportedStatisticsList({
+  processes,
+  language,
+  onSelectEvidence,
+}: {
+  processes: ProcessFact[];
+  language: "it" | "en";
+  onSelectEvidence?: (evidenceId: string) => void;
+}) {
+  const it = language === "it";
+  const findings = processes.filter((process) => process.kind in REPORTED_STATISTIC_KINDS);
+  if (!findings.length) return null;
+  return (
+    <div className="reported-statistics" data-testid="reported-statistics">
+      <span className="eyebrow">
+        {it
+          ? `Statistiche riportate da verificare (${findings.length})`
+          : `Reported statistics to check (${findings.length})`}
+      </span>
+      <p className="muted">
+        {it
+          ? "p ricalcolato da statistica e gradi di libertà, arrotondamento incluso. Non è un verdetto: indica dove rileggere il testo o chiedere agli autori."
+          : "p recomputed from the statistic and degrees of freedom, rounding included. Not a verdict: it shows where to reread the text or ask the authors."}
+      </p>
+      <ul>
+        {findings.map((finding) => {
+          const label = REPORTED_STATISTIC_KINDS[finding.kind];
+          const evidenceId = finding.evidence_ids[0];
+          return (
+            <li key={finding.id} className={`reported-statistic tone-${label.tone}`}>
+              <strong>{it ? label.it : label.en}</strong>
+              <span> · {finding.detail}</span>
+              {evidenceId && onSelectEvidence && (
+                <button
+                  type="button"
+                  className="button ghost compact"
+                  onClick={() => onSelectEvidence(evidenceId)}
+                >
+                  {it ? "Mostra nel testo" : "Show in text"}
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 function QuestionsScreen({
   block,
   compilation,
@@ -575,6 +728,7 @@ function QuestionsScreen({
   rulesetVersion,
   selectedAlertId,
   onSelectAlert,
+  onSelectEvidence,
   language,
   onOpenExperiments,
   onOpenCorrections,
@@ -586,6 +740,7 @@ function QuestionsScreen({
   rulesetVersion?: string | null;
   selectedAlertId?: string;
   onSelectAlert: (alertId: string, evidenceId?: string) => void;
+  onSelectEvidence?: (evidenceId: string) => void;
   language: "it" | "en";
   onOpenExperiments: () => void;
   onOpenCorrections: () => void;
@@ -598,24 +753,24 @@ function QuestionsScreen({
     <section className="panel questions-screen" aria-labelledby="issues-heading">
       <div className="panel-heading">
         <div>
-          <span className="eyebrow">Ruleset {String(rulesetVersion ?? "—")}</span>
-          <h2 id="issues-heading">{it ? "Questioni rilevate" : "Detected issues"}</h2>
+          <h2 id="issues-heading">{it ? "Punti da chiarire" : "Points to clarify"}</h2>
         </div>
         <span className="panel-tools">
+          <TechToken label={it ? "Versione delle regole" : "Rules version"}>ruleset {String(rulesetVersion ?? "—")}</TechToken>
           <span className="count-label">{block.alerts.length}</span>
         </span>
       </div>
       <div className="questions-body">
       {reviewOutput?.discriminating_question && (
         <div className="discriminating">
-          <span className="eyebrow">{it ? "Domanda discriminante" : "Discriminating question"}</span>
+          <span className="eyebrow">{it ? "La domanda che chiarisce il caso" : "The question that settles it"}</span>
           <blockquote>{reviewOutput.discriminating_question.text}</blockquote>
         </div>
       )}
       {!!blocking.length && (
         <div className="blocking-questions">
           <span className="eyebrow">
-            {it ? `Domande bloccanti (${blocking.length})` : `Blocking questions (${blocking.length})`}
+            {it ? `Da chiarire prima di proseguire (${blocking.length})` : `To clarify before going on (${blocking.length})`}
           </span>
           <ul>
             {blocking.map((item) => (
@@ -638,6 +793,11 @@ function QuestionsScreen({
           <p className="muted empty-copy">{it ? "Nessun alert generato dal ruleset attivo." : "No alerts generated by the active ruleset."}</p>
         )}
       </div>
+      <ReportedStatisticsList
+        processes={block.processes ?? []}
+        language={language}
+        onSelectEvidence={onSelectEvidence}
+      />
       {!!block.questions.length && (
         <details className="questions-drawer">
           <summary>{block.questions.length} {it ? "domande mirate agli autori" : "targeted questions for the authors"}</summary>
@@ -672,10 +832,17 @@ export function App() {
   const [showStatus, setShowStatus] = useState(false);
   const [isDemo, setIsDemo] = useState(false);
   const [activeView, setActiveView] = useState<View>("project");
+  // Gli strumenti si montano alla prima visita e restano montati (nascosti) per
+  // conservare i dati inseriti quando si cambia sezione.
+  const [mountedTools, setMountedTools] = useState<ReadonlySet<View>>(() => new Set());
+  if (isToolView(activeView) && !mountedTools.has(activeView)) {
+    setMountedTools(new Set([...mountedTools, activeView]));
+  }
   const [selectedBlockId, setSelectedBlockId] = useState(DEMO_REPORT.blocks[0].id);
   const [selectedAlertId, setSelectedAlertId] = useState(DEMO_REPORT.blocks[0].alerts[0].id);
   const [selectedEvidenceId, setSelectedEvidenceId] = useState<string>();
-  const [uiLanguage, setUiLanguage] = useState<"it" | "en">("it");
+  // Lingua iniziale: preferenza salvata, altrimenti lingua del browser (ADR-0020).
+  const [uiLanguage, setUiLanguage] = useState<UiLanguage>(initialUiLanguage);
   const [apiState, setApiState] = useState<"checking" | "online" | "offline">("checking");
   const [showImport, setShowImport] = useState(false);
   const importButtonRef = useRef<HTMLButtonElement>(null);
@@ -756,6 +923,12 @@ export function App() {
       .catch(() => setApiState("offline"));
   }, []);
 
+  // Lettori di schermo e sillabazione seguono la lingua visibile.
+  useEffect(() => {
+    document.documentElement.lang = uiLanguage;
+    document.title = uiLanguage === "it" ? "N-Truth · Revisione scientifica locale" : "N-Truth · Local scientific review";
+  }, [uiLanguage]);
+
   const selectedBlock =
     report.blocks.find((item) => item.id === selectedBlockId) ?? report.blocks[0];
   const selectedAlert =
@@ -798,11 +971,11 @@ export function App() {
   // the synthetic demo still held in `report` as if it were the user's project.
   const quickDesignActive = quickDesignResult !== undefined;
   const viewAppliesToQuickDesign = (view: View): boolean =>
-    view === "prospective" || view === "project";
+    view === "prospective" || view === "project" || isToolView(view);
   // Routing vero: ogni voce apre UNA schermata (render condizionale su activeView),
   // contenuta nella viewport. Niente scroll-spy, niente espansioni di pannelli.
   const navigate = (view: View) => {
-    if (!workspaceActive && view !== "prospective") {
+    if (!workspaceActive && view !== "prospective" && !isToolView(view)) {
       setNotice(
         uiLanguage === "it"
           ? "Nessun progetto attivo: apri la demo sintetica o importa le fonti per attivare la navigazione."
@@ -813,8 +986,8 @@ export function App() {
     if (quickDesignActive && !viewAppliesToQuickDesign(view)) {
       setNotice(
         uiLanguage === "it"
-          ? "Vista non applicabile al ReportBundle v8 del Quick Design: riguarda la revisione di fonti importate."
-          : "View not applicable to the Quick Design v8 ReportBundle: it covers review of imported sources.",
+          ? "Questa sezione serve a rivedere fonti importate: non si applica al report del disegno guidato."
+          : "This section reviews imported sources: it does not apply to the guided design report.",
       );
       return;
     }
@@ -1354,7 +1527,11 @@ export function App() {
     setCorrectionState({});
     setCandidateExports({});
     closeImport();
-    setNotice(`PRD v8 ReportBundle ${response.report.report_id} compilato.`);
+    setNotice(
+      uiLanguage === "it"
+        ? `Report del disegno pronto (${response.report.report_id}).`
+        : `Design report ready (${response.report.report_id}).`,
+    );
   };
 
   const openSyntheticDemo = () => {
@@ -1374,12 +1551,13 @@ export function App() {
   // ?view= apre direttamente la schermata richiesta (routing vero, niente scroll).
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
+    const requestedView = params.get("view");
     if (params.get("demo") === "1") {
       openSyntheticDemo();
-      const view = params.get("view");
-      if (view && (["prospective", "project", "documents", "experiments", "graph", "questions", "corrections", "export"] as const).includes(view as View)) {
-        setActiveView(view as View);
-      }
+      if (isView(requestedView)) setActiveView(requestedView);
+    } else if (isView(requestedView) && isToolView(requestedView)) {
+      // Gli strumenti non richiedono un progetto: ?view=power apre direttamente.
+      setActiveView(requestedView);
     }
     if (params.get("status") === "1") setShowStatus(true);
     const wizardStep = Number(params.get("wizard") ?? "");
@@ -1403,7 +1581,12 @@ export function App() {
           if (ui.selected_block) setSelectedBlockId(ui.selected_block);
           if (ui.selected_alert) setSelectedAlertId(ui.selected_alert);
           if (ui.selected_evidence) setSelectedEvidenceId(ui.selected_evidence);
-          setActiveView((ui.active_view as View) ?? "experiments");
+          // Un ?view= esplicito verso uno strumento vince sulla vista salvata.
+          setActiveView(
+            isView(requestedView) && isToolView(requestedView)
+              ? requestedView
+              : (ui.active_view as View) ?? "experiments",
+          );
           setCollapsed(ui.collapsed ?? {});
           setDomainAcknowledged(Boolean(ui.domain_acknowledged));
           if (ui.comprehension_gate) {
@@ -1530,14 +1713,14 @@ export function App() {
           const total = report.blocks.reduce((sum, item) => sum + item.corrections.length, 0);
           return total > 0 ? `${total} ${uiLanguage === "it" ? "candidate" : "candidates"}` : undefined;
         })(),
-        export: exportBlocked ? (uiLanguage === "it" ? "gate" : "gated") : undefined,
+        export: exportBlocked ? (uiLanguage === "it" ? "da sbloccare" : "blocked") : undefined,
       }
     : {};
 
   return (
     <div className="app-shell">
       <aside className="sidebar" aria-label={uiLanguage === "it" ? "Navigazione principale" : "Main navigation"}>
-        <div className="brand"><strong>N-TRUTH</strong><small>DESIGN COMPILER</small></div>
+        <div className="brand"><strong>N-TRUTH</strong><small>{uiLanguage === "it" ? "DISEGNO SPERIMENTALE" : "EXPERIMENT DESIGN"}</small></div>
         <nav className="primary-nav">
           {NAV_GROUPS.map((group) => (
             <div
@@ -1550,23 +1733,12 @@ export function App() {
                 {uiLanguage === "it" ? group.it : group.en}
               </span>
               {group.ids.map((id) => {
-                const { it, en, icon: NavIcon } = NAV_BY_ID[id];
+                const { it, en, icon: NavIcon, hint: navHint } = NAV_BY_ID[id];
                 const label = uiLanguage === "it" ? it : en;
                 const notApplicable = quickDesignActive && !viewAppliesToQuickDesign(id);
-                const disabled = !workspaceActive || notApplicable;
-                // Sottotitolo operativo: conserva il termine canonico (aria-label),
-                // aggiunge una riga semplice via title senza rinominare la voce.
-                const plainHint: Record<View, { it: string; en: string }> = {
-                  prospective: { it: "Progetta prima di eseguire: domanda, unità, piano", en: "Design before running: question, units, plan" },
-                  project: { it: "Riepilogo del progetto e stato di revisione", en: "Project summary and review status" },
-                  documents: { it: "Fonti sincronizzate ed evidenza citabile", en: "Synchronised sources and citable evidence" },
-                  experiments: { it: "Blocchi sperimentali da revisionare", en: "Experiment blocks to review" },
-                  graph: { it: "Struttura ricostruita del disegno", en: "Reconstructed design structure" },
-                  questions: { it: "Domande da chiarire, bloccanti e informative", en: "Questions to clarify, blocking and informative" },
-                  corrections: { it: "Correzioni proposte, candidate e mai gold", en: "Proposed corrections, candidate and never gold" },
-                  export: { it: "Gate di dominio e privacy, poi export locale", en: "Domain and privacy gates, then local export" },
-                };
-                const hint = uiLanguage === "it" ? plainHint[id].it : plainHint[id].en;
+                const disabled = !isToolView(id) && (!workspaceActive || notApplicable);
+                // Sottotitolo operativo via title: una riga semplice su cosa fa la sezione.
+                const hint = uiLanguage === "it" ? navHint.it : navHint.en;
                 const badge = navBadges[id];
                 return (
                 <button
@@ -1578,8 +1750,8 @@ export function App() {
                   title={
                     notApplicable
                       ? uiLanguage === "it"
-                        ? `Non applicabile al ReportBundle v8 del Quick Design · ${hint}`
-                        : `Not applicable to the Quick Design v8 ReportBundle · ${hint}`
+                        ? `Non si applica al report del disegno guidato · ${hint}`
+                        : `Does not apply to the guided design report · ${hint}`
                       : disabled
                       ? uiLanguage === "it"
                         ? `Attiva un progetto (demo o import) per usare questa sezione · ${hint}`
@@ -1601,8 +1773,8 @@ export function App() {
           {!workspaceActive && (
             <p className="nav-hint">
               {uiLanguage === "it"
-                ? "Le sezioni si attivano con la demo o importando le fonti."
-                : "Sections activate with the demo or by importing sources."}
+                ? "Le sezioni del progetto si attivano con la demo o importando le fonti. Gli strumenti funzionano sempre."
+                : "Project sections activate with the demo or by importing sources. The tools always work."}
             </p>
           )}
         </nav>
@@ -1613,7 +1785,7 @@ export function App() {
           <div className="build-status">
             <span>v0.1.0</span>
             <span className={`status-dot ${apiState}`} />
-            {apiState === "online" ? (uiLanguage === "it" ? "API locale" : "Local API") : apiState === "offline" ? (uiLanguage === "it" ? "Solo demo" : "Demo only") : uiLanguage === "it" ? "Verifica…" : "Checking…"}
+            {apiState === "online" ? (uiLanguage === "it" ? "Motore locale attivo" : "Local engine on") : apiState === "offline" ? (uiLanguage === "it" ? "Solo demo" : "Demo only") : uiLanguage === "it" ? "Verifica…" : "Checking…"}
           </div>
         </div>
       </aside>
@@ -1625,11 +1797,11 @@ export function App() {
             <span>
               {restoreInfo.abrupt
                 ? uiLanguage === "it"
-                  ? `Ripristino automatico dopo un'interruzione non volontaria — checkpoint delle ${restoreInfo.at}.`
-                  : `Automatic recovery after an unexpected shutdown — checkpoint from ${restoreInfo.at}.`
+                  ? `Progetto recuperato dopo una chiusura inattesa: salvataggio automatico delle ${restoreInfo.at}.`
+                  : `Project recovered after an unexpected shutdown: automatic save from ${restoreInfo.at}.`
                 : uiLanguage === "it"
-                  ? `Progetto riaperto dal checkpoint locale delle ${restoreInfo.at}.`
-                  : `Project reopened from the local checkpoint at ${restoreInfo.at}.`}
+                  ? `Progetto riaperto dal salvataggio automatico delle ${restoreInfo.at}.`
+                  : `Project reopened from the automatic save at ${restoreInfo.at}.`}
             </span>
             <button
               type="button"
@@ -1639,12 +1811,12 @@ export function App() {
                 setRestoreInfo(undefined);
                 setNotice(
                   uiLanguage === "it"
-                    ? "Checkpoint locale eliminato: il progetto resta aperto in memoria."
-                    : "Local checkpoint cleared: the project stays open in memory.",
+                    ? "Salvataggio automatico cancellato: il progetto resta aperto finché non chiudi la finestra."
+                    : "Automatic save deleted: the project stays open until you close the window.",
                 );
               }}
             >
-              {uiLanguage === "it" ? "Ignora checkpoint" : "Dismiss checkpoint"}
+              {uiLanguage === "it" ? "Cancella il salvataggio" : "Delete the save"}
             </button>
           </div>
         )}
@@ -1663,10 +1835,15 @@ export function App() {
             </div>
           </div>
           <div className="topbar-actions">
-            <span className="local-state"><span className="status-dot online" />{uiLanguage === "it" ? "Compilazione locale" : "Local compilation"}</span>
+            <span className="local-state"><span className="status-dot online" />{uiLanguage === "it" ? "Solo su questo computer" : "This computer only"}</span>
             <button
               className="language language-button"
-              onClick={() => setUiLanguage((current) => (current === "it" ? "en" : "it"))}
+              onClick={() => {
+                // Solo la scelta esplicita diventa preferenza salvata (ADR-0020).
+                const next: UiLanguage = uiLanguage === "it" ? "en" : "it";
+                setUiLanguage(next);
+                saveLanguagePreference(next);
+              }}
               aria-label={uiLanguage === "it" ? "Switch interface to English" : "Passa l'interfaccia in italiano"}
             >
               <Languages size={17} />{uiLanguage.toUpperCase()}
@@ -1704,8 +1881,31 @@ export function App() {
         <div className="view view-d0" hidden={activeView !== "prospective"}>
           <ProspectiveD0Workspace active={activeView === "prospective"} language={uiLanguage} />
         </div>
+        {mountedTools.has("power") && (
+          <div className="view view-tool" hidden={activeView !== "power"}>
+            <PowerCalculator
+              language={uiLanguage}
+              active={activeView === "power"}
+              onOpenInVivo={() => navigate("invivo")}
+            />
+          </div>
+        )}
+        {mountedTools.has("invivo") && (
+          <div className="view view-tool" hidden={activeView !== "invivo"}>
+            <InVivoPlanner
+              language={uiLanguage}
+              active={activeView === "invivo"}
+              onOpenPower={() => navigate("power")}
+            />
+          </div>
+        )}
+        {mountedTools.has("papercheck") && (
+          <div className="view view-tool" hidden={activeView !== "papercheck"}>
+            <PaperCheck language={uiLanguage} active={activeView === "papercheck"} />
+          </div>
+        )}
 
-        {activeView === "prospective" ? null : surface === "welcome" && !quickDesignResult ? (
+        {activeView === "prospective" || isToolView(activeView) ? null : surface === "welcome" && !quickDesignResult ? (
           <div className="view view-welcome">
           <WelcomeHome
             language={uiLanguage}
@@ -1832,6 +2032,7 @@ export function App() {
                     setSelectedAlertId(alertId);
                     if (evidenceId) setSelectedEvidenceId(evidenceId);
                   }}
+                  onSelectEvidence={(evidenceId) => setSelectedEvidenceId(evidenceId)}
                   language={uiLanguage}
                   onOpenExperiments={() => navigate("experiments")}
                   onOpenCorrections={() => navigate("corrections")}
@@ -2061,6 +2262,11 @@ export function App() {
           onClose={closeImport}
           onAnalysis={onAnalysis}
           onQuickDesign={onQuickDesign}
+          onOpenInVivo={() => {
+            // Chiude l'import senza riportare il focus sul bottone: va alla nuova schermata.
+            setShowImport(false);
+            navigate("invivo");
+          }}
           initialWizardStep={wizardInitialStep}
         />
       )}
@@ -2077,10 +2283,12 @@ function scientificValueText(value: unknown): string {
   return "";
 }
 
-function KnowledgeStateValue({ value }: { value: KnowledgeValue }) {
+function KnowledgeStateValue({ value, language }: { value: KnowledgeValue; language: "it" | "en" }) {
   const text = scientificValueText(value.value);
+  const plain = TYPED_STATE_LABEL[value.knowledge_state];
   return (
     <div className="knowledge-value">
+      {plain && <span className="plain-typed-label">{language === "it" ? plain.it : plain.en}</span>}
       <span className={`knowledge-state state-${value.knowledge_state.toLowerCase()}`}>
         {value.knowledge_state}
       </span>
@@ -2103,71 +2311,84 @@ export function ReportBundleV8View({
   const reconciliation = report.design_record_context.reconciliation_record;
   const prospectiveLedgers = report.prospective_input_ledgers;
   const handoffItems = report.statistical_handoff.items;
+  const L = (it: string, en: string) => (language === "it" ? it : en);
   const labels = language === "it"
     ? {
         source: "Fonti e contesto del disegno",
-        resolution: "Risoluzione del report",
-        claims: "Claim derivati per query inferenziale",
-        adequacy: "Valutazioni di adeguatezza del disegno",
-        counts: "Conteggi canonici",
-        coverage: "Copertura di scenari e profilo",
-        review: "Sensitività e domande di revisione",
-        handoff: "Handoff statistico",
-        limits: "Limiti inferenziali",
+        resolution: "Stato complessivo del report",
+        claims: "Conclusioni ricavate per ciascuna domanda",
+        adequacy: "Quanto il disegno è adatto alla domanda",
+        counts: "Conteggi registrati",
+        coverage: "Cosa copre il modello",
+        review: "Punti sensibili e domande da rivedere",
+        handoff: "Cosa passare allo statistico",
+        limits: "Limiti delle conclusioni",
       }
     : {
         source: "Sources and design context",
-        resolution: "Report resolution",
-        claims: "Derived claims by inferential query",
-        adequacy: "Design adequacy evaluations",
-        counts: "Canonical counts",
-        coverage: "Scenario and profile coverage",
-        review: "Sensitivities and review questions",
-        handoff: "Statistical handoff",
-        limits: "Inference limits",
+        resolution: "Overall report status",
+        claims: "Conclusions derived for each question",
+        adequacy: "How well the design fits the question",
+        counts: "Recorded counts",
+        coverage: "What the template covers",
+        review: "Sensitive points and review questions",
+        handoff: "What to hand to the statistician",
+        limits: "Limits of the conclusions",
       };
 
   return (
     <section className="v8-report-workspace" aria-labelledby="v8-report-heading">
       <header className="v8-report-header">
         <div>
-          <span className="eyebrow">PRD v8 · canonical query-scoped output</span>
-          <h1 id="v8-report-heading">ReportBundle v8</h1>
-          <p>{report.epistemic_boundary}</p>
+          <h1 id="v8-report-heading">{language === "it" ? "Risultato del disegno" : "Design result"}</h1>
+          <p>
+            {language === "it"
+              ? "Ricavare unità sperimentale e n non equivale ad approvare il disegno. N-Truth non consiglia test statistici: prepara ciò che serve allo statistico."
+              : "Working out the experimental unit and n is not approval of the design. N-Truth does not recommend statistical tests: it prepares what the statistician needs."}
+          </p>
+          <p className="muted">
+            {language === "en" ? (EPISTEMIC_BOUNDARY_EN[report.epistemic_boundary] ?? report.epistemic_boundary) : report.epistemic_boundary}
+          </p>
         </div>
-        <div className="v8-contract-pins" aria-label="PRD v8 contract pins">
-          <span>{result.contract.code}</span>
-          <span>{result.contract.version}</span>
-          <span>{report.strategy_module_status}</span>
+        <div className="v8-contract-pins" role="group" aria-label={language === "it" ? "File da scaricare e versione" : "Downloads and version"}>
           {result.artifacts.map((artifact) => (
             <button
               type="button"
               className="button secondary compact"
               key={artifact.artifact_id}
-              aria-label={`Scarica artefatto ${artifact.kind}`}
+              title={artifact.kind}
               onClick={() => downloadProspectiveArtifact(artifact)}
             >
-              <Download size={14} /> {artifact.kind}
+              <Download size={14} aria-hidden="true" /> {language === "it" ? "Scarica" : "Download"} {artifactLabel(language, artifact.kind)}
             </button>
           ))}
+          <PlainTyped language={language} token={report.strategy_module_status} />
+          <TechnicalDetails language={language}>
+            <p>
+              <TechToken>ReportBundle v8</TechToken> · <TechToken>{result.contract.code}</TechToken> · <TechToken>{result.contract.version}</TechToken>
+            </p>
+          </TechnicalDetails>
         </div>
       </header>
 
       <div className="v8-report-grid">
-        <section className="v8-card" aria-label="Sources and design context">
-          <h2>{labels.source}</h2>
+        <section className="v8-card" aria-labelledby="v8-section-source">
+          <h2 id="v8-section-source">{labels.source}</h2>
+          <dl className="v8-definition-grid">
+            <div><dt>{L("Come è nato il disegno", "How the design was made")}</dt><dd><TechToken>{report.design_record_context.mode}</TechToken></dd></div>
+            <div><dt>{L("Disegno pianificato", "Planned design")}</dt><dd><PlainTyped language={language} token={planned.knowledge_state} /></dd></div>
+            <div><dt>{L("Disegno eseguito", "Executed design")}</dt><dd><PlainTyped language={language} token={executed.knowledge_state} /></dd></div>
+            <div><dt>{L("Piano ed esecuzione a confronto", "Plan and execution compared")}</dt><dd><PlainTyped language={language} token={reconciliation.knowledge_state} /></dd></div>
+            <div><dt>{L("Registri dei dati inseriti", "Records of the data entered")}</dt><dd><PlainTyped language={language} token={prospectiveLedgers.knowledge_state} /></dd></div>
+          </dl>
+          <KnowledgeStateValue value={executed} language={language} />
+          <KnowledgeStateValue value={reconciliation} language={language} />
+          <TechnicalDetails language={language}>
           <dl className="v8-definition-grid">
             <div><dt>Report</dt><dd><code>{report.report_id}</code></dd></div>
             <div><dt>Checksum</dt><dd><code>{report.content_checksum}</code></dd></div>
-            <div><dt>Design mode</dt><dd>{report.design_record_context.mode}</dd></div>
-            <div><dt>Planned design state</dt><dd>{planned.knowledge_state}</dd></div>
             {planned.value && <div><dt>Plan ID</dt><dd><code>{planned.value.plan_id}</code></dd></div>}
-            <div><dt>Executed design state</dt><dd>{executed.knowledge_state}</dd></div>
-            <div><dt>Reconciliation state</dt><dd>{reconciliation.knowledge_state}</dd></div>
-            <div><dt>Prospective ledger state</dt><dd>{prospectiveLedgers.knowledge_state}</dd></div>
           </dl>
-          <KnowledgeStateValue value={executed} />
-          <KnowledgeStateValue value={reconciliation} />
           <details>
             <summary>Verified pipeline lineage · {report.verified_pipeline_contexts.length}</summary>
             <ul>
@@ -2194,6 +2415,7 @@ export function ReportBundleV8View({
               </ul>
             </details>
           )}
+          </TechnicalDetails>
           <div className="v8-record-list">
             {report.source_records.map((source) => (
               <article key={source.source_id} aria-label={`Source ${source.source_id}`}>
@@ -2206,7 +2428,7 @@ export function ReportBundleV8View({
             ))}
           </div>
           <details>
-            <summary>Evidence ledger · {report.evidence_records.length}</summary>
+            <summary>{L("Brani delle fonti usati come prova", "Source passages used as evidence")} · {report.evidence_records.length}</summary>
             <ul>
               {report.evidence_records.map((evidence) => (
                 <li key={evidence.evidence_id}>
@@ -2219,18 +2441,26 @@ export function ReportBundleV8View({
           </details>
         </section>
 
-        <section className="v8-card" aria-label="Report resolution">
-          <h2>{labels.resolution}</h2>
-          <KnowledgeStateValue value={report.report_resolution.resolution} />
+        <section className="v8-card" aria-labelledby="v8-section-resolution">
+          <h2 id="v8-section-resolution">{labels.resolution}</h2>
+          {typeof report.report_resolution.resolution.value === "string" &&
+            REPORT_RESOLUTION_TEXT[report.report_resolution.resolution.value] && (
+              <p className="v8-resolution-plain">
+                {language === "it"
+                  ? REPORT_RESOLUTION_TEXT[report.report_resolution.resolution.value].it
+                  : REPORT_RESOLUTION_TEXT[report.report_resolution.resolution.value].en}
+              </p>
+            )}
+          <KnowledgeStateValue value={report.report_resolution.resolution} language={language} />
           <p className="v8-neutral-note">
             {language === "it"
-              ? "La risoluzione aggrega stati query-scoped; non certifica la qualità del disegno."
-              : "Resolution aggregates query-scoped states; it does not certify design quality."}
+              ? "Riassume lo stato delle singole domande; non certifica la qualità del disegno."
+              : "Summarises the status of each question; it does not certify design quality."}
           </p>
         </section>
 
-        <section className="v8-card v8-span-all" aria-label="Derived claims by inferential query">
-          <h2>{labels.claims}</h2>
+        <section className="v8-card v8-span-all" aria-labelledby="v8-section-claims">
+          <h2 id="v8-section-claims">{labels.claims}</h2>
           {report.query_sections.map((querySection) => {
             const claimSet = querySection.claim_set;
             return (
@@ -2239,7 +2469,7 @@ export function ReportBundleV8View({
                 {querySection.inferential_query.id} · {querySection.inferential_query.profile_id}
               </h3>
               <small>
-                counts: {querySection.count_record_ids.join(" · ")} · questions: {querySection.questions.length}
+                {L("Conteggi", "Counts")}: <TechToken>{querySection.count_record_ids.join(" · ")}</TechToken> · {L("domande", "questions")}: {querySection.questions.length}
               </small>
               <div className="v8-claim-grid">
                 {claimSet.claims.map((claim) => (
@@ -2250,16 +2480,16 @@ export function ReportBundleV8View({
                   >
                     <div className="v8-claim-heading">
                       <strong>{claim.claim_type}</strong>
-                      <span>{claim.determinability_state}</span>
+                      <PlainTyped language={language} token={claim.determinability_state} />
                     </div>
                     <code>{claim.claim_id}</code>
-                    <KnowledgeStateValue value={claim.value} />
+                    <KnowledgeStateValue value={claim.value} language={language} />
                     <dl>
-                      <div><dt>Support grade</dt><dd>{claim.support_grade.token}</dd></div>
-                      <div><dt>Vocabulary</dt><dd>{claim.support_grade.vocabulary_id}</dd></div>
+                      <div><dt>{L("Forza del supporto", "Strength of support")}</dt><dd><TechToken>{claim.support_grade.token}</TechToken></dd></div>
+                      <div><dt>{L("Scala usata", "Scale used")}</dt><dd><TechToken>{claim.support_grade.vocabulary_id}</TechToken></dd></div>
                     </dl>
                     <details>
-                      <summary>Proof trace · {claim.proof_trace.length}</summary>
+                      <summary>{L("Come si arriva al risultato", "How the result is reached")} · {claim.proof_trace.length}</summary>
                       <ul>
                         {claim.proof_trace.map((step) => (
                           <li key={step.step_id}>
@@ -2278,7 +2508,7 @@ export function ReportBundleV8View({
                               ))}
                               {step.input_record_references.map((reference, referenceIndex) => (
                                 <li key={`${step.step_id}-input-${referenceIndex}`}>
-                                  input: <code>{scientificValueText(reference)}</code>
+                                  {L("dato di partenza", "input")}: <code>{scientificValueText(reference)}</code>
                                 </li>
                               ))}
                             </ul>
@@ -2287,28 +2517,28 @@ export function ReportBundleV8View({
                       </ul>
                     </details>
                     <details>
-                      <summary>Predicate contract</summary>
-                      <strong>Required predicates</strong>
+                      <summary>{L("Condizioni e ipotesi", "Conditions and assumptions")}</summary>
+                      <strong>{L("Condizioni necessarie", "Required conditions")}</strong>
                       <ul>{claim.required_predicates.map((predicate) => <li key={predicate}><code>{predicate}</code></li>)}</ul>
-                      <strong>Irrelevant predicates</strong>
+                      <strong>{L("Condizioni che non contano qui", "Conditions that do not matter here")}</strong>
                       <ul>
                         {claim.irrelevant_predicates.map((predicate) => (
                           <li key={predicate.id}><code>{predicate.id}</code> · {predicate.rationale}</li>
                         ))}
                       </ul>
-                      <strong>Assumptions</strong>
+                      <strong>{L("Ipotesi", "Assumptions")}</strong>
                       <ul>{claim.assumptions.map((assumption) => <li key={assumption}>{assumption}</li>)}</ul>
                     </details>
                   </article>
                 ))}
               </div>
               <details>
-                <summary>Query-scoped review records</summary>
+                <summary>{L("Revisioni per questa domanda", "Reviews for this question")}</summary>
                 <dl className="v8-definition-grid">
-                  <div><dt>AI</dt><dd>{querySection.ai_candidates.knowledge_state}</dd></div>
-                  <div><dt>Confirmations</dt><dd>{querySection.human_confirmations.knowledge_state}</dd></div>
-                  <div><dt>Conflicts</dt><dd>{querySection.conflicts.knowledge_state}</dd></div>
-                  <div><dt>Sensitivities</dt><dd>{querySection.sensitivities.knowledge_state}</dd></div>
+                  <div><dt>{L("Proposte automatiche", "Automatic suggestions")}</dt><dd><PlainTyped language={language} token={querySection.ai_candidates.knowledge_state} /></dd></div>
+                  <div><dt>{L("Conferme umane", "Human confirmations")}</dt><dd><PlainTyped language={language} token={querySection.human_confirmations.knowledge_state} /></dd></div>
+                  <div><dt>{L("Contrasti", "Conflicts")}</dt><dd><PlainTyped language={language} token={querySection.conflicts.knowledge_state} /></dd></div>
+                  <div><dt>{L("Punti sensibili", "Sensitive points")}</dt><dd><PlainTyped language={language} token={querySection.sensitivities.knowledge_state} /></dd></div>
                 </dl>
                 {[querySection.human_confirmations, querySection.conflicts, querySection.sensitivities]
                   .filter((value) => value.knowledge_state === "PRESENT")
@@ -2323,10 +2553,13 @@ export function ReportBundleV8View({
           })}
         </section>
 
-        <section className="v8-card v8-span-all" aria-label="Design adequacy evaluations">
-          <h2>{labels.adequacy}</h2>
+        <section className="v8-card v8-span-all" aria-labelledby="v8-section-adequacy">
+          <h2 id="v8-section-adequacy">{labels.adequacy}</h2>
           <p className="v8-neutral-note">
-            DETERMINATE ≠ good design. {language === "it" ? "Questo asse resta separato dai claim." : "This axis remains separate from claims."}
+            {language === "it"
+              ? "Poter ricavare unità e n non vuol dire che il disegno sia buono: questa valutazione resta separata dalle conclusioni."
+              : "Being able to work out the unit and n does not mean the design is good: this assessment stays separate from the conclusions."}{" "}
+            <TechToken>DETERMINATE ≠ good design</TechToken>
           </p>
           <div className="v8-record-list">
             {report.design_adequacy_evaluations.map((evaluation) => (
@@ -2336,51 +2569,53 @@ export function ReportBundleV8View({
               >
                 <strong>{evaluation.axis}</strong>
                 <code>{evaluation.evaluation_id}</code>
-                <KnowledgeStateValue value={evaluation.outcome} />
+                <KnowledgeStateValue value={evaluation.outcome} language={language} />
                 <small>{evaluation.rationale}</small>
               </article>
             ))}
           </div>
         </section>
 
-        <section className="v8-card" aria-label="Canonical counts">
-          <h2>{labels.counts}</h2>
-          <p><code>{report.count_registry.registry_version}</code></p>
+        <section className="v8-card" aria-labelledby="v8-section-counts">
+          <h2 id="v8-section-counts">{labels.counts}</h2>
+          <p><TechToken>{report.count_registry.registry_version}</TechToken></p>
           <div className="v8-record-list">
             {report.count_registry.records.map((count) => (
               <article key={count.count_id} aria-label={`Canonical count ${count.count_id}`}>
                 <strong>{count.kind}</strong>
-                <span>{count.quantifier} · {count.origin}</span>
-                <KnowledgeStateValue value={count.value} />
-                <small>query: {count.scope.query_id}</small>
+                <span><PlainTyped language={language} token={count.quantifier} /> · <TechToken>{count.origin}</TechToken></span>
+                <KnowledgeStateValue value={count.value} language={language} />
+                <small>{L("domanda", "question")}: <code>{count.scope.query_id}</code></small>
               </article>
             ))}
           </div>
         </section>
 
-        <section className="v8-card" aria-label="Scenario and profile coverage">
-          <h2>{labels.coverage}</h2>
-          <strong>{report.profile_coverage.profile_id}</strong>
-          <p><code>{report.profile_coverage.statement_id}</code></p>
-          <p>{report.profile_coverage.contract_review.status} · {report.profile_coverage.contract_review.issue_id}</p>
+        <section className="v8-card" aria-labelledby="v8-section-coverage">
+          <h2 id="v8-section-coverage">{labels.coverage}</h2>
+          <p>{L("Modello usato", "Template used")}: <TechToken>{report.profile_coverage.profile_id}</TechToken></p>
+          <TechnicalDetails language={language}>
+            <p><code>{report.profile_coverage.statement_id}</code></p>
+            <p><code>{report.profile_coverage.contract_review.status}</code> · <code>{report.profile_coverage.contract_review.issue_id}</code></p>
+          </TechnicalDetails>
           <ul>
             {report.scenario_coverages.map((coverage, index) => (
               <li key={`${coverage.profile_id}-${index}`}>
-                <strong>{coverage.status}</strong> · {coverage.profile_id}
-                <KnowledgeStateValue value={coverage.omitted_dimensions} />
-                <KnowledgeStateValue value={coverage.caveat} />
+                <PlainTyped language={language} token={coverage.status} /> · <TechToken>{coverage.profile_id}</TechToken>
+                <KnowledgeStateValue value={coverage.omitted_dimensions} language={language} />
+                <KnowledgeStateValue value={coverage.caveat} language={language} />
               </li>
             ))}
           </ul>
         </section>
 
-        <section className="v8-card" aria-label="Sensitivities and review questions">
-          <h2>{labels.review}</h2>
+        <section className="v8-card" aria-labelledby="v8-section-review">
+          <h2 id="v8-section-review">{labels.review}</h2>
           <dl className="v8-definition-grid">
-            <div><dt>Sensitivities</dt><dd>{report.sensitivities.knowledge_state}</dd></div>
-            <div><dt>Confirmations</dt><dd>{report.human_confirmations.knowledge_state}</dd></div>
-            <div><dt>Conflicts</dt><dd>{report.conflicts.knowledge_state}</dd></div>
-            <div><dt>AI candidates</dt><dd>{report.ai_candidates.map((item) => item.knowledge_state).join(" · ")}</dd></div>
+            <div><dt>{L("Punti sensibili", "Sensitive points")}</dt><dd><PlainTyped language={language} token={report.sensitivities.knowledge_state} /></dd></div>
+            <div><dt>{L("Conferme umane", "Human confirmations")}</dt><dd><PlainTyped language={language} token={report.human_confirmations.knowledge_state} /></dd></div>
+            <div><dt>{L("Contrasti", "Conflicts")}</dt><dd><PlainTyped language={language} token={report.conflicts.knowledge_state} /></dd></div>
+            <div><dt>{L("Proposte automatiche", "Automatic suggestions")}</dt><dd><TechToken>{report.ai_candidates.map((item) => item.knowledge_state).join(" · ")}</TechToken></dd></div>
           </dl>
           {[report.sensitivities, report.human_confirmations, report.conflicts]
             .filter((value) => value.knowledge_state === "PRESENT")
@@ -2390,27 +2625,27 @@ export function ReportBundleV8View({
           <ul>
             {report.questions.map((question) => (
               <li key={question.question_id}>
-                <strong>{question.primary ? "Review focus" : "Review"}</strong> · {question.text}
-                <small>{question.inferential_query_id} · evidence: {question.evidence_required.join(" · ")}</small>
+                <strong>{question.primary ? L("Da controllare per primo", "Check this first") : L("Da controllare", "To check")}</strong> · {question.text}
+                <small><code>{question.inferential_query_id}</code> · {L("prove richieste", "evidence needed")}: {question.evidence_required.join(" · ")}</small>
               </li>
             ))}
           </ul>
         </section>
 
-        <section className="v8-card" aria-label="Statistical handoff">
-          <h2>{labels.handoff}</h2>
-          <strong>{report.statistical_handoff.strategy_module_status}</strong>
+        <section className="v8-card" aria-labelledby="v8-section-handoff">
+          <h2 id="v8-section-handoff">{labels.handoff}</h2>
+          <PlainTyped language={language} token={report.statistical_handoff.strategy_module_status} />
           <div className="v8-record-list">
             {handoffItems.map((item, index) => (
               <article key={`${item.category}-${index}`}>
-                <strong>{item.category}</strong>
-                <span>{item.origin} · {item.authority}</span>
+                <strong><TechToken>{item.category}</TechToken></strong>
+                <span><TechToken>{item.origin}</TechToken> · <TechToken>{item.authority}</TechToken></span>
                 <small>
-                  query: {item.inferential_query_id} · evidence: {item.evidence_refs.join(" · ")}
+                  {L("domanda", "question")}: <code>{item.inferential_query_id}</code> · {L("prove", "evidence")}: {item.evidence_refs.join(" · ")}
                 </small>
                 {(item.predicate_ids.length > 0 || item.question_ids.length > 0) && (
                   <small>
-                    predicates: {item.predicate_ids.join(" · ") || "N/A"} · questions: {item.question_ids.join(" · ") || "N/A"}
+                    {L("condizioni", "conditions")}: {item.predicate_ids.join(" · ") || "—"} · {L("domande", "questions")}: {item.question_ids.join(" · ") || "—"}
                   </small>
                 )}
               </article>
@@ -2418,14 +2653,15 @@ export function ReportBundleV8View({
           </div>
         </section>
 
-        <section className="v8-card" aria-label="Confirmed graph and execution pins">
-          <h2>{language === "it" ? "Grafo confermato e pin di esecuzione" : "Confirmed graph and execution pins"}</h2>
-          <p>{report.confirmed_graph.nodes.length} nodes · {report.confirmed_graph.relations.length} relations</p>
+        <section className="v8-card" aria-labelledby="v8-section-graph">
+          <h2 id="v8-section-graph">{language === "it" ? "Struttura confermata e versioni usate" : "Confirmed structure and versions used"}</h2>
+          <p>{L(`${report.confirmed_graph.nodes.length} elementi · ${report.confirmed_graph.relations.length} relazioni`, `${report.confirmed_graph.nodes.length} elements · ${report.confirmed_graph.relations.length} relations`)}</p>
           <ul>
             {report.confirmed_graph.nodes.map((node) => (
               <li key={node.node_id}><code>{node.node_id}</code> · {node.node_type}</li>
             ))}
           </ul>
+          <TechnicalDetails language={language}>
           <dl className="v8-definition-grid">
             <div><dt>Manifest</dt><dd><code>{report.execution_manifest.manifest_id}</code></dd></div>
             <div><dt>Theory</dt><dd>{report.execution_manifest.theory_id} · {report.execution_manifest.theory_version}</dd></div>
@@ -2434,10 +2670,11 @@ export function ReportBundleV8View({
             <div><dt>Rulebook checksum</dt><dd><code>{report.execution_manifest.rulebook_checksum}</code></dd></div>
             <div><dt>Release blockers</dt><dd>{report.execution_manifest.release_blocker_issue_ids.join(" · ")}</dd></div>
           </dl>
+          </TechnicalDetails>
         </section>
 
-        <section className="v8-card v8-span-all" aria-label="Inference limits">
-          <h2>{labels.limits}</h2>
+        <section className="v8-card v8-span-all" aria-labelledby="v8-section-limits">
+          <h2 id="v8-section-limits">{labels.limits}</h2>
           <ul>{report.inference_limits.map((item) => <li key={item}>{item}</li>)}</ul>
         </section>
       </div>
@@ -2451,7 +2688,7 @@ const BLOCK_TABS: Array<{ key: BlockTabKey; it: string; en: string }> = [
   { key: "target", it: "Target e scope", en: "Target and scope" },
   { key: "counts", it: "Unità e conteggi", en: "Units and counts" },
   { key: "alternatives", it: "Alternative e domande", en: "Alternatives and questions" },
-  { key: "methods", it: "Methods e handoff", en: "Methods and handoff" },
+  { key: "methods", it: "Metodi e statistico", en: "Methods and statistician" },
 ];
 
 function pathStatusLabel(
@@ -2550,7 +2787,7 @@ function UnitCountsTab({
       )}
       <details className="review-details" open={canonical.length === 0}>
         <summary>
-          {it ? "CANONICO — registro dei conteggi per replication" : "CANONICAL — count registry for replication"} · {canonical.length}
+          {it ? "Conteggi delle unità reali" : "Counts of real units"} · {canonical.length}
         </summary>
         {canonical.length ? (
           <ul>
@@ -2559,18 +2796,18 @@ function UnitCountsTab({
                 <code>{record.kind}</code> · {record.quantifier} ·{" "}
                 {record.value ?? (record.lower_bound != null || record.upper_bound != null
                   ? `${record.lower_bound ?? "—"} - ${record.upper_bound ?? "—"}` : "—")} ·{" "}
-                {record.scope.lifecycle ?? "lifecycle unknown"}
+                {record.scope.lifecycle ?? (it ? "fase non nota" : "stage unknown")}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="muted">{it ? "Nessun conteggio canonico in questo blocco." : "No canonical counts in this block."}</p>
+          <p className="muted">{it ? "Nessun conteggio registrato per questo esperimento." : "No counts recorded for this experiment."}</p>
         )}
       </details>
       {!!diagnostic.length && (
         <details className="review-details diagnostic-counts">
           <summary>
-            {it ? "DIAGNOSTICO — statistica separata · non replication" : "DIAGNOSTIC — separate statistics · non replication"} · {diagnostic.length}
+            {it ? "Solo diagnostici: non contano repliche indipendenti" : "Diagnostic only: they do not count independent replicates"} · {diagnostic.length}
           </summary>
           <p className="muted">
             {it
@@ -2701,8 +2938,8 @@ function MethodsTab({
       </section>
       <div className="statistical-handoff">
         <div>
-          <span>{it ? "Handoff statistico" : "Statistical handoff"}</span>
-          <strong>{output.strategy_module_status}</strong>
+          <span>{it ? "Cosa passare allo statistico" : "What to hand to the statistician"}</span>
+          <PlainTyped language={language} token={output.strategy_module_status} />
         </div>
         <small>
           {it
@@ -3362,21 +3599,21 @@ export function InferencePanel({
           </div>
         )}
         <div className="compiler-actions wide-field">
-          <span>{target ? `${language === "it" ? "Stato fonte" : "Source status"}: ${target.status}` : (language === "it" ? "Nessun target nella fonte" : "No target in the source")} · {isDemo ? (language === "it" ? "demo sintetica" : "synthetic demo") : (language === "it" ? "conferma auditabile" : "auditable confirmation")}</span>
+          <span>{target ? `${language === "it" ? "Stato nella fonte" : "Status in the source"}: ${target.status}` : (language === "it" ? "La fonte non dice a chi si applica il risultato" : "The source does not say who the result applies to")} · {isDemo ? (language === "it" ? "demo sintetica" : "synthetic demo") : (language === "it" ? "la conferma resta registrata" : "your confirmation is recorded")}</span>
           <button className="button primary compact" disabled={!valid || busy}>
             {busy ? <LoaderCircle className="spin" size={16} /> : <Check size={16} />}
-            {language === "it" ? "Conferma target ed estimand" : "Confirm target and estimand"}
+            {language === "it" ? "Conferma a chi si applica e l’effetto da stimare" : "Confirm who it applies to and the effect to estimate"}
           </button>
         </div>
       </form>}
       {!!compilation?.elicitation.questions.length && (
         <details className="compiler-questions">
-          <summary>{compilation.elicitation.blocking_question_ids.length} {language === "it" ? "domande bloccanti" : "blocking questions"}</summary>
+          <summary>{compilation.elicitation.blocking_question_ids.length} {language === "it" ? "domande da chiarire prima di proseguire" : "questions to clarify before going on"}</summary>
           <ul>{compilation.elicitation.questions.map((item) => <li key={item.id}>{item.text}</li>)}</ul>
         </details>
       )}
       <div className="compiler-guardrail">
-        {language === "it" ? "Nessuna selezione automatica di test, formula o potenza: l’handoff resta strutturale." : "No automatic selection of tests, formulas or power analysis: the handoff remains structural."}
+        {language === "it" ? "N-Truth non sceglie test, formule o calcoli di potenza: allo statistico passa solo la struttura dell’esperimento e le domande aperte." : "N-Truth does not choose tests, formulas or power calculations: the statistician receives only the structure of the experiment and the open questions."}
       </div>
     </section>
   );
@@ -3443,11 +3680,8 @@ export function BlockReviewTabs({
     >
       <div className="panel-heading">
         <div>
-          <span className="eyebrow">
-            {it ? "Output di revisione · non certificante" : "Review output · non-certifying"}
-          </span>
           <h2 id="review-output-heading">
-            {it ? "Methods e percorso di revisione" : "Methods and review path"}
+            {it ? "Bozza dei Metodi e cosa rivedere" : "Methods draft and what to review"}
           </h2>
         </div>
         <span className="panel-tools">
@@ -3456,15 +3690,16 @@ export function BlockReviewTabs({
               {pathStatusLabel(output.path_status, language)}
             </span>
           )}
-          <span className="compiler-status handoff-pin" data-testid="handoff-pin" title={it ? "Nessun test o modello suggerito" : "No test or model suggested"}>
-            HANDOFF_ONLY
+          <span className="compiler-status handoff-pin" data-testid="handoff-pin">
+            {it ? "N-Truth non consiglia test statistici" : "N-Truth does not recommend statistical tests"}{" "}
+            <TechToken>HANDOFF_ONLY</TechToken>
           </span>
         </span>
       </div>
       <p className="axis-boundary" data-testid="l2-boundary">
         {it
-          ? "La determinabilità non è approvazione del disegno."
-          : "Determinability is not design approval."}
+          ? "Poter ricavare unità sperimentale e n (determinabilità) non equivale ad approvare il disegno. Questa bozza non certifica nulla."
+          : "Being able to work out the experimental unit and n (determinability) is not approval of the design. This draft certifies nothing."}
       </p>
       <div
         className="block-tablist"
@@ -3777,13 +4012,13 @@ function GraphView({
         <div>
           <strong>
             {language === "it"
-              ? "Canvas esteso sperimentale · post-v0.1-D"
-              : "Experimental extended canvas · post-v0.1-D"}
+              ? "Tela libera (sperimentale)"
+              : "Free canvas (experimental)"}
           </strong>
           <span>
             {language === "it"
-              ? "Il percorso D0 usa wizard, tabelle e Core Profile. Il canvas libero richiede un opt-in esplicito e non fa parte del profilo validato."
-              : "The D0 path uses the wizard, tables and Core Profile. The free canvas requires explicit opt-in and is not part of the validated profile."}
+              ? "La pianificazione guidata usa passi e tabelle. La tela libera per disegnare la struttura va attivata a mano e non fa parte di ciò che è stato verificato."
+              : "Guided planning uses steps and tables. The free canvas for drawing the structure must be switched on by hand and is not part of what has been checked."}
           </span>
         </div>
         <label>
@@ -3796,14 +4031,14 @@ function GraphView({
             }}
           />
           {language === "it"
-            ? "Abilita canvas esteso sperimentale"
-            : "Enable experimental extended canvas"}
+            ? "Attiva la tela libera sperimentale"
+            : "Turn on the experimental free canvas"}
         </label>
       </div>
       {!extendedCanvasEnabled && (
         <div className="graph-gated-placeholder">
           <GitBranch size={27} />
-          <strong>{language === "it" ? "Canvas non attivo" : "Canvas is not active"}</strong>
+          <strong>{language === "it" ? "Tela libera non attiva" : "Free canvas is off"}</strong>
           <p>
             {language === "it"
               ? "La struttura resta disponibile nel riepilogo e nelle tabelle D0 senza attivare funzioni sperimentali."
@@ -4153,7 +4388,7 @@ function CorrectionPanel({
     <section id={id} className={`panel correction-panel ${active ? "focused-panel" : ""}`} aria-labelledby="correction-heading">
       <div className="panel-heading correction-heading">
         <div>
-          <span className="eyebrow">Append-only · candidate</span>
+          <span className="eyebrow">{language === "it" ? "Ogni correzione si aggiunge, nessuna sovrascrive" : "Each correction is added, none overwrites"}</span>
           <h2 id="correction-heading">{language === "it" ? "Correzione umana" : "Human correction"}</h2>
         </div>
         <div className="icon-actions">
@@ -4263,6 +4498,7 @@ function ImportDialog({
   onClose,
   onAnalysis,
   onQuickDesign,
+  onOpenInVivo,
   initialWizardStep = 1,
 }: {
   apiState: "checking" | "online" | "offline";
@@ -4270,6 +4506,7 @@ function ImportDialog({
   onClose: () => void;
   onAnalysis: (result: AnalysisResponse) => void;
   onQuickDesign: (result: QuickDesignV8Response) => void;
+  onOpenInVivo?: () => void;
   initialWizardStep?: number;
 }) {
   const [mode, setMode] = useState<"v8" | "v7">("v8");
@@ -4342,7 +4579,7 @@ function ImportDialog({
     if (event.key !== "Tab" || !dialogRef.current) return;
     const focusable = Array.from(
       dialogRef.current.querySelectorAll<HTMLElement>(
-        "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
+        "button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), details > summary, [tabindex]:not([tabindex='-1'])",
       ),
     ).filter((element) => !element.hasAttribute("hidden"));
     if (!focusable.length) return;
@@ -4368,15 +4605,15 @@ function ImportDialog({
         onKeyDown={handleDialogKeyDown}
       >
         <div className="dialog-header">
-          <div><span className="eyebrow">{uiLanguage === "it" ? "Nessun upload · elaborazione locale" : "No upload · local processing"}</span><h2 id="import-title">{uiLanguage === "it" ? "Compila o importa" : "Compile or import"}</h2></div>
+          <div><span className="eyebrow">{uiLanguage === "it" ? "Tutto resta su questo computer" : "Everything stays on this computer"}</span><h2 id="import-title">{uiLanguage === "it" ? "Descrivi un esperimento o importa fonti" : "Describe an experiment or import sources"}</h2></div>
           <button aria-label={uiLanguage === "it" ? "Chiudi" : "Close"} onClick={onClose}><X size={20} /></button>
         </div>
         {apiState !== "online" ? (
-          <div className="offline-message"><Database size={22} /><div><strong>{uiLanguage === "it" ? "API locale non raggiungibile" : "Local API is unreachable"}</strong><p>{uiLanguage === "it" ? <>Avvia <code>ntruth-api</code>; nel frattempo resta disponibile la demo sintetica.</> : <>Start <code>ntruth-api</code>; the synthetic demo remains available.</>}</p></div></div>
+          <div className="offline-message"><Database size={22} /><div><strong>{uiLanguage === "it" ? "Il motore di calcolo locale non è attivo" : "The local engine is not running"}</strong><p>{uiLanguage === "it" ? <>Avvialo con il comando <code>ntruth-api</code>; nel frattempo puoi usare la demo sintetica.</> : <>Start it with the <code>ntruth-api</code> command; meanwhile you can use the synthetic demo.</>}</p></div></div>
         ) : (
           <div className="import-form">
             <fieldset className="workflow-selector">
-              <legend>{uiLanguage === "it" ? "Contratto di elaborazione" : "Processing contract"}</legend>
+              <legend>{uiLanguage === "it" ? "Come vuoi procedere?" : "How do you want to proceed?"}</legend>
               <label>
                 <input
                   type="radio"
@@ -4384,7 +4621,7 @@ function ImportDialog({
                   checked={mode === "v8"}
                   onChange={() => { setMode("v8"); setError(undefined); }}
                 />
-                {uiLanguage === "it" ? "Quick Design v8 canonico" : "Canonical Quick Design v8"}
+                {uiLanguage === "it" ? "Descrivi l’esperimento passo per passo (consigliato)" : "Describe the experiment step by step (recommended)"}
               </label>
               <label>
                 <input
@@ -4393,26 +4630,37 @@ function ImportDialog({
                   checked={mode === "v7"}
                   onChange={() => { setMode("v7"); setError(undefined); }}
                 />
-                {uiLanguage === "it" ? "Flusso storico v7 deprecato" : "Deprecated historical v7 flow"}
+                {uiLanguage === "it" ? "Analizza file esistenti con il vecchio metodo (in dismissione)" : "Analyse existing files with the old method (being retired)"}
               </label>
             </fieldset>
             {mode === "v8" ? (
               <>
                 <div className="canonical-contract-note">
-                  <strong>PRD v8 · guided builder · canonical lane atomica</strong>
-                  <p>{uiLanguage === "it" ? "Il PREVIEW è solo revisione. CONFIRM esegue atomicamente il contratto canonico e conserva la submission esclusivamente come snapshot di audit non eseguibile." : "PREVIEW is review-only. CONFIRM atomically executes the canonical contract and retains the submission only as a non-executable audit snapshot."}</p>
+                  <strong>{uiLanguage === "it" ? "Prima controlli, poi confermi" : "Check first, then confirm"}</strong>
+                  <p>{uiLanguage === "it" ? "L’anteprima serve solo a controllare e non approva nulla. Quando confermi, il motore locale calcola il risultato in un unico passaggio. Quello che hai inserito viene conservato solo come registro di verifica e non viene rieseguito." : "The preview is only for checking and approves nothing. When you confirm, the local engine computes the result in a single step. What you entered is kept only as an audit record and is not re-run."}</p>
+                  <TechnicalDetails language={uiLanguage}>
+                    <p><TechToken>PRD v8</TechToken> · guided builder · <TechToken>PREVIEW</TechToken> → <TechToken>CONFIRM</TechToken> {uiLanguage === "it" ? "(esecuzione atomica del contratto canonico; submission conservata come snapshot di audit non eseguibile)" : "(atomic execution of the canonical contract; submission kept as a non-executable audit snapshot)"}</p>
+                  </TechnicalDetails>
                 </div>
-                <QuickDesignWizard language={uiLanguage} initialStep={initialWizardStep} onComplete={onQuickDesign} />
+                <QuickDesignWizard
+                  language={uiLanguage}
+                  initialStep={initialWizardStep}
+                  onComplete={onQuickDesign}
+                  onOpenInVivo={onOpenInVivo}
+                />
               </>
             ) : (
               <>
                 <div className="legacy-contract-warning" role="note">
-                  <strong>{uiLanguage === "it" ? "Compatibilità storica v7 · deprecata" : "Historical v7 compatibility · deprecated"}</strong>
-                  <p>{uiLanguage === "it" ? "Questo percorso usa esclusivamente /v7/analyze e viene adattato in una presentazione neutra." : "This path uses only /v7/analyze and is adapted to a neutral presentation."}</p>
+                  <strong>{uiLanguage === "it" ? "Metodo precedente, in dismissione" : "Previous method, being retired"}</strong>
+                  <p>{uiLanguage === "it" ? "Legge metodi e sample sheet già scritti. I risultati vengono mostrati in forma neutra, senza giudizi sul disegno." : "Reads methods and sample sheets you already have. Results are shown in neutral form, without judgements on the design."}</p>
+                  <TechnicalDetails language={uiLanguage}>
+                    <p><TechToken>/v7/analyze</TechToken> · {uiLanguage === "it" ? "flusso storico v7 deprecato" : "deprecated historical v7 flow"}</p>
+                  </TechnicalDetails>
                 </div>
                 <label className="field-label">{uiLanguage === "it" ? "File o cartella sorgente" : "Source file or folder"}
                   <input aria-label={uiLanguage === "it" ? "File o cartella sorgente" : "Source file or folder"} required value={source} onChange={(event) => setSource(event.target.value)} placeholder="/percorso/locale/metodi-e-sample-sheet" />
-                  <small>{uiLanguage === "it" ? "Il percorso resta sul computer e viene letto soltanto dall’API in loopback." : "The path stays on this computer and is read only by the loopback API."}</small>
+                  <small>{uiLanguage === "it" ? "Il file resta su questo computer: lo legge solo il motore locale." : "The file stays on this computer: only the local engine reads it."}</small>
                 </label>
                 <label className="field-label">{uiLanguage === "it" ? "Cartella output" : "Output folder"}
                   <input required value={out} onChange={(event) => setOut(event.target.value)} />
@@ -4452,7 +4700,7 @@ function ImportDialog({
                     disabled={busy || !source.trim() || Boolean(domainNotice?.requires_acknowledgement && !acknowledged)}
                     onClick={() => void submit()}
                   >
-                    {busy ? <LoaderCircle className="spin" size={18} /> : <Beaker size={18} />} {uiLanguage === "it" ? "Avvia analisi v7 deprecata" : "Start deprecated v7 analysis"}
+                    {busy ? <LoaderCircle className="spin" size={18} /> : <Beaker size={18} />} {uiLanguage === "it" ? "Avvia l’analisi con il vecchio metodo" : "Start analysis with the old method"}
                   </button>
                 </div>
               </>
@@ -4537,7 +4785,7 @@ function WorkspaceSummaryStrip({
               ? it ? "Conferma il limite di dominio" : "Acknowledge the domain limit"
               : privacyBlocked
                 ? it ? "Completa la revisione privacy" : "Complete the privacy review"
-                : it ? "Nessun blocco: procedi all'handoff" : "No blockers: proceed to handoff"}
+                : it ? "Nessun blocco: puoi passare il disegno allo statistico" : "No blockers: you can hand the design to the statistician"}
         </strong>
       </div>
     </div>

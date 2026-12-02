@@ -118,7 +118,7 @@ SWE-bench Verified 46.4 (vs 36.8 del 4B migliore), τ²-Bench Telecom 97.1.
 `UNVERIFIED`, `qualified_artifact=null`, transizione append-only
 PARTIALLY_VERIFIED→UNVERIFIED con rationale ADR-0019.
 
-**Training lane ausiliaria** (`Documents/N-truth-training-lane`): **nessuna
+**Training lane ausiliaria** (`Documents/Progetti/N-truth-training-lane`): **nessuna
 modifica**. Verificato via inventario: la lane è encoder-only
 (ModernBERT/BioClinical-ModernBERT per NER token-classification) e non referenzia
 alcun modello generativo (zero occorrenze granite/qwen/minicpm come modello).

@@ -1,0 +1,8 @@
+{
+  "schema_version": "ntruth-training-arm/1.0.0",
+  "arm": "A2b_QLORA_SFT_1B_ABLATION",
+  "base_profile": "models/configs/minicpm5-1b-mlx-qlora.json",
+  "overrides_vs_base_profile": {"learning_rate": 0.0002, "num_layers": 16, "max_sequence_length": 2048, "mask_prompt": true, "seeds": [13, 37, 101]},
+  "why": "Limite inferiore di taglia (ADR-0019): quanto della qualita dipende dai 2.5B.",
+  "status": "PREPARED_NOT_RUN"
+}

@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { ProspectiveD0Workspace } from "./ProspectiveD0Workspace";
 
 function openStep(name: string) {
-  fireEvent.click(within(screen.getByRole("navigation", { name: "D0 wizard steps" })).getByRole("button", { name: new RegExp(name) }));
+  fireEvent.click(within(screen.getByRole("navigation", { name: "Planning steps" })).getByRole("button", { name: new RegExp(name) }));
 }
 
 function change(name: string, value: string) {
@@ -20,7 +20,7 @@ function expectLinkedError(field: HTMLElement, message: RegExp) {
 describe("D0 editing usability", () => {
   it("keeps the same focused input through successive sample ID edits", () => {
     render(<ProspectiveD0Workspace active language="en" />);
-    openStep("SampleSheet");
+    openStep("Samples");
     const input = screen.getByRole("textbox", { name: "sample_id 2" });
     input.focus();
     change("sample_id 2", "CUSTOM-");
@@ -33,7 +33,7 @@ describe("D0 editing usability", () => {
 
   it("preserves surviving row DOM identity when an earlier row is deleted", () => {
     render(<ProspectiveD0Workspace active language="en" />);
-    openStep("SampleSheet");
+    openStep("Samples");
     const survivor = screen.getByRole("textbox", { name: "sample_id 3" });
     survivor.focus();
     fireEvent.click(screen.getByRole("button", { name: "Remove row 1" }));
@@ -43,7 +43,7 @@ describe("D0 editing usability", () => {
 
   it("allocates collision-free IDs and coordinates after middle deletion and repeated additions", () => {
     render(<ProspectiveD0Workspace active language="en" />);
-    openStep("SampleSheet");
+    openStep("Samples");
     fireEvent.click(screen.getByRole("button", { name: "Add row" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove row 2" }));
     fireEvent.click(screen.getByRole("button", { name: "Add row" }));
@@ -57,7 +57,7 @@ describe("D0 editing usability", () => {
 
   it("leaves unknown provenance, factor assignment and timepoint blank on new rows", () => {
     render(<ProspectiveD0Workspace active language="en" />);
-    openStep("SampleSheet");
+    openStep("Samples");
     fireEvent.click(screen.getByRole("button", { name: "Add row" }));
     for (const field of ["source_id", "preparation_id", "culture_id", "batch_id", "day_id", "operator_id", "incubator_id", "timepoint"]) {
       expect(screen.getByRole("textbox", { name: `${field} 5` })).toHaveValue("");
@@ -67,24 +67,24 @@ describe("D0 editing usability", () => {
 
   it("updates evidence and lifecycle source ranges after additions and deletions", () => {
     render(<ProspectiveD0Workspace active language="en" />);
-    openStep("SampleSheet");
+    openStep("Samples");
     fireEvent.click(screen.getByRole("button", { name: "Add row" }));
     openStep("Review");
-    const counts = screen.getByRole("table", { name: "Scope-aware lifecycle counts" });
+    const counts = screen.getByRole("table", { name: "Counts by phase" });
     expect(within(counts).getAllByRole("button", { name: "SampleSheet_D0!A2:P6" })).toHaveLength(12);
     fireEvent.click(screen.getByRole("button", { name: "SampleSheet D0" }));
-    expect(screen.getByRole("heading", { name: "Evidence View" }).closest("section")).toHaveTextContent("SampleSheet_D0!A2:P6");
-    openStep("SampleSheet");
+    expect(screen.getByRole("heading", { name: "Where the value comes from" }).closest("section")).toHaveTextContent("SampleSheet_D0!A2:P6");
+    openStep("Samples");
     fireEvent.click(screen.getByRole("button", { name: "Remove row 1" }));
     fireEvent.click(screen.getByRole("button", { name: "Remove row 1" }));
     openStep("Review");
-    expect(screen.getByRole("table", { name: "Scope-aware lifecycle counts" })).toHaveTextContent("SampleSheet_D0!A2:P4");
+    expect(screen.getByRole("table", { name: "Counts by phase" })).toHaveTextContent("SampleSheet_D0!A2:P4");
   });
 
   it("links required errors across steps and clears field invalidity after correction", () => {
     render(<ProspectiveD0Workspace active language="en" />);
     change("Primary question", "");
-    openStep("SampleSheet");
+    openStep("Samples");
     change("sample_id 2", "");
     openStep("Review");
     fireEvent.click(screen.getByRole("button", { name: /question.*Missing|Missing.*question/i }));
@@ -102,7 +102,7 @@ describe("D0 editing usability", () => {
 
   it("links duplicate IDs and well coordinates to every implicated field", () => {
     render(<ProspectiveD0Workspace active language="en" />);
-    openStep("SampleSheet");
+    openStep("Samples");
     change("sample_id 2", "D0-CTL-001");
     change("well_id 2", "A01");
     for (const name of ["sample_id 1", "sample_id 2", "plate_id 1", "well_id 1", "plate_id 2", "well_id 2"]) {
@@ -115,13 +115,13 @@ describe("D0 editing usability", () => {
 
   it("navigates contrast and typed-timepoint errors to their editable fields", () => {
     render(<ProspectiveD0Workspace active language="en" />);
-    openStep("Core Profile");
+    openStep("Design");
     change("Level B *", "Controllo veicolo");
     openStep("Review");
     fireEvent.click(screen.getByRole("button", { name: /two levels must differ.*levelB/i }));
     expect(screen.getByRole("textbox", { name: "Level B *" })).toHaveFocus();
     expectLinkedError(screen.getByRole("textbox", { name: "Level B *" }), /two levels must differ/i);
-    openStep("SampleSheet");
+    openStep("Samples");
     change("timepoint 2", "24");
     openStep("Review");
     fireEvent.click(screen.getByRole("button", { name: /lacks a supported time unit.*row 2.*timepoint/i }));
@@ -140,15 +140,15 @@ describe("D0 editing usability", () => {
     } }), { status: 422, headers: { "Content-Type": "application/json" } })));
     render(<ProspectiveD0Workspace active language="en" />);
     openStep("Review");
-    fireEvent.click(screen.getByRole("button", { name: "Compile with D0 verifier" }));
+    fireEvent.click(screen.getByRole("button", { name: "Compute with the local engine" }));
     fireEvent.click(await screen.findByRole("button", { name: /Resolve preparation origin.*row 2.*preparationId/ }));
     expect(screen.getByRole("textbox", { name: "preparation_id 2" })).toHaveFocus();
     expectLinkedError(screen.getByRole("textbox", { name: "preparation_id 2" }), /Resolve preparation origin/);
     fireEvent.click(screen.getByRole("button", { name: /Resolve source pair.*row 3.*cultureId/ }));
     expect(screen.getByRole("textbox", { name: "culture_id 3" })).toHaveFocus();
     fireEvent.click(screen.getByRole("button", { name: /Describe effect.*effectMeasure/ }));
-    expect(screen.getByRole("textbox", { name: "effect_measure" })).toHaveFocus();
-    change("effect_measure", "Difference");
+    expect(screen.getByRole("textbox", { name: "Effect measure" })).toHaveFocus();
+    change("Effect measure", "Difference");
     expect(screen.queryByRole("button", { name: /Resolve preparation origin/ })).not.toBeInTheDocument();
   });
 });

@@ -31,6 +31,78 @@ ENTITY_TERMS: dict[str, NodeType] = {
     "ratto": NodeType.ANIMAL,
     "pup": NodeType.ANIMAL,
     "cucciolo": NodeType.ANIMAL,
+    # Prole: "Offspring of exposed mothers were injected with LPS" applica
+    # l'intervento alla prole, non alla madre nominata dopo "of".
+    "offspring": NodeType.ANIMAL,
+    "progeny": NodeType.ANIMAL,
+    "neonate": NodeType.ANIMAL,
+    "newborn": NodeType.ANIMAL,
+    "weanling": NodeType.ANIMAL,
+    "fetus": NodeType.ANIMAL,
+    "foetus": NodeType.ANIMAL,
+    "prole": NodeType.ANIMAL,
+    # Altre specie: il livello e l'animale, qualunque sia la specie. Senza
+    # queste voci "Eighteen New Zealand rabbits" o "16 pigs" non erano contati.
+    "pig": NodeType.ANIMAL,
+    "piglet": NodeType.ANIMAL,
+    "minipig": NodeType.ANIMAL,
+    "swine": NodeType.ANIMAL,
+    "dog": NodeType.ANIMAL,
+    "puppy": NodeType.ANIMAL,
+    "rabbit": NodeType.ANIMAL,
+    "monkey": NodeType.ANIMAL,
+    "macaque": NodeType.ANIMAL,
+    "marmoset": NodeType.ANIMAL,
+    "primate": NodeType.ANIMAL,
+    "sheep": NodeType.ANIMAL,
+    "lamb": NodeType.ANIMAL,
+    "ewe": NodeType.ANIMAL,
+    "goat": NodeType.ANIMAL,
+    "cow": NodeType.ANIMAL,
+    "calf": NodeType.ANIMAL,
+    "heifer": NodeType.ANIMAL,
+    "horse": NodeType.ANIMAL,
+    "foal": NodeType.ANIMAL,
+    "cat": NodeType.ANIMAL,
+    "kitten": NodeType.ANIMAL,
+    "ferret": NodeType.ANIMAL,
+    "hamster": NodeType.ANIMAL,
+    "gerbil": NodeType.ANIMAL,
+    "vole": NodeType.ANIMAL,
+    "chinchilla": NodeType.ANIMAL,
+    "zebrafish": NodeType.ANIMAL,
+    "fish": NodeType.ANIMAL,
+    "larva": NodeType.ANIMAL,
+    "embryo": NodeType.ANIMAL,
+    "tadpole": NodeType.ANIMAL,
+    "frog": NodeType.ANIMAL,
+    "xenopus": NodeType.ANIMAL,
+    "chicken": NodeType.ANIMAL,
+    "chick": NodeType.ANIMAL,
+    "quail": NodeType.ANIMAL,
+    "bird": NodeType.ANIMAL,
+    "fly": NodeType.ANIMAL,
+    "drosophila": NodeType.ANIMAL,
+    "worm": NodeType.ANIMAL,
+    "nematode": NodeType.ANIMAL,
+    "maiale": NodeType.ANIMAL,
+    "suino": NodeType.ANIMAL,
+    "cane": NodeType.ANIMAL,
+    "coniglio": NodeType.ANIMAL,
+    "scimmia": NodeType.ANIMAL,
+    "pecora": NodeType.ANIMAL,
+    "agnello": NodeType.ANIMAL,
+    "capra": NodeType.ANIMAL,
+    "vitello": NodeType.ANIMAL,
+    "cavallo": NodeType.ANIMAL,
+    "gatto": NodeType.ANIMAL,
+    "criceto": NodeType.ANIMAL,
+    "pesce": NodeType.ANIMAL,
+    "embrione": NodeType.ANIMAL,
+    "rana": NodeType.ANIMAL,
+    "pollo": NodeType.ANIMAL,
+    "pulcino": NodeType.ANIMAL,
+    "moscerino": NodeType.ANIMAL,
     "dam": NodeType.DAM,
     "mother": NodeType.DAM,
     "madre": NodeType.DAM,
@@ -139,6 +211,27 @@ IRREGULAR_PLURALS: dict[str, str] = {
     "espianti": "espianto",
     "sessioni": "sessione",
     "lotti": "lotto",
+    "calves": "calf",
+    "larvae": "larva",
+    "puppies": "puppy",
+    "maiali": "maiale",
+    "suini": "suino",
+    "cani": "cane",
+    "conigli": "coniglio",
+    "scimmie": "scimmia",
+    "pecore": "pecora",
+    "agnelli": "agnello",
+    "capre": "capra",
+    "vitelli": "vitello",
+    "cavalli": "cavallo",
+    "gatti": "gatto",
+    "criceti": "criceto",
+    "pesci": "pesce",
+    "embrioni": "embrione",
+    "rane": "rana",
+    "polli": "pollo",
+    "pulcini": "pulcino",
+    "moscerini": "moscerino",
 }
 
 #: Termini multi-parola riconosciuti prima della singolarizzazione.
@@ -159,6 +252,10 @@ MULTIWORD_TERMS: dict[str, NodeType] = {
     "independent culture": NodeType.CELL_CULTURE,
     "independent cultures": NodeType.CELL_CULTURE,
     "colture indipendenti": NodeType.CELL_CULTURE,
+    "guinea pig": NodeType.ANIMAL,
+    "guinea pigs": NodeType.ANIMAL,
+    "fruit fly": NodeType.ANIMAL,
+    "fruit flies": NodeType.ANIMAL,
 }
 
 #: Termini che non identificano un livello: richiedono definizione operativa
@@ -259,7 +356,18 @@ EXCLUSION_HINTS = re.compile(
     r"esclus\w+|rimoss\w+ dall'analisi|scartat\w+)\b",
     re.IGNORECASE,
 )
-BLINDING_HINTS = re.compile(r"\b(blinded|blinding|masked|in cieco|alla cieca)\b", re.IGNORECASE)
+#: Cecita di chi valuta: "blinded", "blind to treatment", "scored blindly",
+#: "double-blind", "unaware of the treatment", "observer-blinded". "Blind" da solo
+#: nei Metodi indica la procedura; "blind spot" e simili sono esclusi.
+BLINDING_HINTS = re.compile(
+    r"\b(?:blinded|blinding|blindly|double[- ]blind(?:ed)?|single[- ]blind(?:ed)?|"
+    r"blind(?!\s+(?:spot|spots|end|ended|loop|mole|rats?|mice)\b)|"
+    r"\w+blinded|masked|unaware\s+of\s+(?:the\s+)?(?:treatment|group|genotype|condition|"
+    r"experimental|identity|allocation|drug|animals?)|without\s+knowledge\s+of\s+(?:the\s+)?"
+    r"(?:treatment|group|genotype|condition|experimental|allocation)|in cieco|alla cieca|"
+    r"all'oscuro\s+(?:del|dei|della|delle)\s+(?:trattament|grupp|condizion)\w*)",
+    re.IGNORECASE,
+)
 
 _WS = re.compile(r"\s+")
 
@@ -296,6 +404,41 @@ def lookup_entity(term: str) -> NodeType | None:
     if normalized in AMBIGUOUS_TERMS:
         return None
     return ENTITY_TERMS.get(normalized)
+
+
+#: Modificatori materni: "pregnant rats", "time-mated females", "lactating mice",
+#: "gestating sows" sono madri (Dam), non animali qualunque. Il trattamento dato a
+#: loro raggiunge la prole attraverso la madre, che resta l'unita di applicazione.
+MATERNAL_MODIFIERS = re.compile(
+    r"\b(?:(?:timed[- ]?)?pregnant|time[- ]?mated|timed[- ]mated|lactating|nursing|gestating|"
+    r"gravid|primiparous|multiparous|nulliparous\s+pregnant|post-?partum|parturient|"
+    r"gravid[ae]|allattanti|in\s+gravidanza)\b",
+    re.IGNORECASE,
+)
+_FEMALE_HEAD = re.compile(r"\b(?:females?|femmine|sows?|queens|jills)\b", re.IGNORECASE)
+#: Teste giovani: in "nursing pups" il modificatore descrive il cucciolo, non la madre.
+_YOUNG_HEAD = re.compile(
+    r"\b(?:pups?|puppies|offspring|progeny|young|neonates?|newborns?|fetus(?:es)?|"
+    r"foetus(?:es)?|embryos?|litters?|kittens?|piglets?|lambs?|calves|calf|foals?|chicks?|"
+    r"cuccioli|cucciolo|prole|feti|embrioni)\b",
+    re.IGNORECASE,
+)
+
+
+def maternal_type(phrase: str, node_type: NodeType | None) -> NodeType | None:
+    """Dam se il sintagma nomina una femmina gravida o in lattazione, altrimenti il tipo dato.
+
+    "Pregnant Sprague-Dawley rats" e "time-mated females" diventano Dam; "pregnant"
+    da solo, "nursing pups" e "females" senza modificatore non cambiano.
+    """
+
+    if node_type not in (NodeType.ANIMAL, None) or not MATERNAL_MODIFIERS.search(phrase):
+        return node_type
+    if _YOUNG_HEAD.search(phrase):
+        return node_type
+    if node_type is NodeType.ANIMAL or _FEMALE_HEAD.search(phrase):
+        return NodeType.DAM
+    return node_type
 
 
 def is_ambiguous(term: str) -> bool:

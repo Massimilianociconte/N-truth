@@ -16,6 +16,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from ntruth.power import distributions as dist
+from ntruth.power.errors import PowerComputationError
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,13 +43,20 @@ class SolveResult:
     actual_alpha: float | None = None
 
 
-class PowerComputationError(ValueError):
-    """Errore fail-closed del calcolatore di potenza."""
+#: Alpha minima supportata: sotto questa soglia il quantile critico cade dove
+#: ``1 - alpha`` non e piu rappresentabile con precisione utile in doppia
+#: precisione (per alpha < ~1e-16 diventa esattamente 1). Fail-closed.
+MIN_SUPPORTED_ALPHA = 1e-10
 
 
 def _check_alpha_power(alpha: float, target_power: float) -> None:
     if not 0.0 < alpha < 1.0:
         raise PowerComputationError(f"alpha deve stare in (0, 1); ricevuto {alpha!r}")
+    if alpha < MIN_SUPPORTED_ALPHA:
+        raise PowerComputationError(
+            f"alpha {alpha!r} sotto il minimo supportato {MIN_SUPPORTED_ALPHA:g}: "
+            "il quantile critico non e calcolabile con precisione utile"
+        )
     if not 0.0 < target_power < 1.0:
         raise PowerComputationError(f"target_power in (0, 1); ricevuto {target_power!r}")
 
@@ -741,6 +749,7 @@ def apply_bonferroni(alpha: float, multiplicity_m: int) -> float:
 
 
 __all__ = [
+    "MIN_SUPPORTED_ALPHA",
     "PowerComputationError",
     "PowerResult",
     "SolveResult",

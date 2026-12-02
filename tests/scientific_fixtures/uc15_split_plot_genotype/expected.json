@@ -1,0 +1,24 @@
+{
+  "id": "UC15",
+  "description": "Split-plot: genotipo per animale, farmaco per fetta, analisi sulle fette: il genotipo e pseudoreplicato.",
+  "factor": "genotype",
+  "expect": {
+    "allocation_unit_candidate": null,
+    "experimental_unit": null,
+    "observational_unit": "Section_",
+    "analytical_unit": "Section_",
+    "n_declared": null,
+    "n_observational": 24,
+    "n_independent": null,
+    "inferability": "requires_confirmation",
+    "risk": "likely_pseudoreplication",
+    "alerts_include": [
+      "GEN-010",
+      "GEN-011"
+    ],
+    "alerts_exclude": [],
+    "abstained": true,
+    "unresolved_conflicts": 0
+  },
+  "prd_reference": "Revisione esperta pseudoreplicazione 2026-09-24 (Lazic 2010, 2016; Lazic et al. 2018)"
+}

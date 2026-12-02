@@ -26,6 +26,7 @@ import { PseudoreplicationRiskCard } from "./PseudoreplicationRiskCard";
 import { countUniqueAllocationUnits, createSampleRow, D0RowIdentity, sampleSheetLocator } from "./rowHelpers";
 import { canonicalIssues, draftTarget, fieldId, validateD0, type D0FieldTarget, type D0ValidationIssue } from "./validation";
 import { ValidationSummary } from "./ValidationSummary";
+import { PlainTyped, TechnicalDetails, TechToken, TYPED_STATE_LABEL } from "../plainLanguage";
 import type {
   D0DesignDraft,
   D0Evidence,
@@ -116,61 +117,98 @@ const STATE_COPY: Array<{
 }> = [
   {
     state: "DETERMINATE",
-    conditionIt: "Fatti decisivi completi e coerenti",
-    conditionEn: "Decisive facts are complete and coherent",
-    outputIt: "EU, n, classi e proof trace",
-    outputEn: "EU, n, classes and proof trace",
+    conditionIt: "Le informazioni decisive sono complete e coerenti",
+    conditionEn: "The decisive information is complete and consistent",
+    outputIt: "Unità sperimentale, n e spiegazione passo per passo",
+    outputEn: "Experimental unit, n and a step-by-step explanation",
     singleN: "yes",
   },
   {
     state: "CONDITIONALLY_DETERMINATE",
-    conditionIt: "Scenari biologici enumerabili ma non confermati",
-    conditionEn: "Enumerable biological scenarios remain unconfirmed",
-    outputIt: "Rami if/then e domanda decisiva",
-    outputEn: "If/then branches and a decisive question",
+    conditionIt: "Restano scenari possibili, non ancora confermati",
+    conditionEn: "Possible scenarios remain, not yet confirmed",
+    outputIt: "Esiti alternativi «se… allora» e la domanda che li distingue",
+    outputEn: "Alternative “if… then” outcomes and the question that decides between them",
     singleN: "branch",
   },
   {
     state: "MULTIPLE_PLAUSIBLE_GRAPHS",
-    conditionIt: "Più grafi compatibili con le evidenze",
-    conditionEn: "Multiple graphs fit the evidence",
-    outputIt: "Alternative, conseguenze e domanda discriminante",
-    outputEn: "Alternatives, consequences and a discriminating question",
+    conditionIt: "Più strutture dell’esperimento sono compatibili con i dati",
+    conditionEn: "More than one experiment structure fits the data",
+    outputIt: "Alternative, conseguenze e la domanda che le distingue",
+    outputEn: "Alternatives, consequences and the question that tells them apart",
     singleN: "no",
   },
   {
     state: "INSUFFICIENT_INFORMATION",
-    conditionIt: "Fatti decisivi assenti e non inferibili",
-    conditionEn: "Decisive facts are missing and cannot be inferred",
-    outputIt: "Null, reporting gap e domanda minima",
-    outputEn: "Null, reporting gap and minimum question",
+    conditionIt: "Mancano informazioni decisive e non si possono dedurre",
+    conditionEn: "Decisive information is missing and cannot be inferred",
+    outputIt: "Nessun n: cosa manca e la domanda più semplice da porre",
+    outputEn: "No n: what is missing and the simplest question to ask",
     singleN: "no",
   },
   {
     state: "CONFLICTING_INFORMATION",
-    conditionIt: "Fonti primarie incompatibili",
-    conditionEn: "Primary sources conflict",
-    outputIt: "Conflitto trattenuto e blocco",
-    outputEn: "Retained conflict and block",
+    conditionIt: "Le fonti si contraddicono",
+    conditionEn: "The sources contradict each other",
+    outputIt: "Il contrasto resta visibile e il calcolo si ferma",
+    outputEn: "The conflict stays visible and the computation stops",
     singleN: "no",
   },
   {
     state: "INVALID_GRAPH",
-    conditionIt: "Invarianti strutturali violate",
-    conditionEn: "Structural invariants are violated",
-    outputIt: "Errori e correzioni richieste",
-    outputEn: "Errors and required corrections",
+    conditionIt: "I dati violano regole di struttura (es. codici duplicati)",
+    conditionEn: "The data break structural rules (e.g. duplicate IDs)",
+    outputIt: "Errori da correggere",
+    outputEn: "Errors to fix",
     singleN: "no",
   },
   {
     state: "OUT_OF_SCOPE",
-    conditionIt: "Disegno non coperto dal profilo attivo",
-    conditionEn: "Design is not covered by the active profile",
-    outputIt: "Solo riepilogo strutturale",
-    outputEn: "Structural summary only",
+    conditionIt: "Il disegno non rientra in questo modello",
+    conditionEn: "The design does not fit this template",
+    outputIt: "Solo un riepilogo della struttura",
+    outputEn: "A structure summary only",
     singleN: "no",
   },
 ];
+
+/** Colonne della sample sheet: nome semplice sopra la chiave del formato file. */
+const SAMPLE_COLUMNS: Array<[string, string, string, string]> = [
+  ["Campione", "Sample", "sample_id", " *"],
+  ["Origine", "Source", "source_id", " *"],
+  ["Preparazione", "Preparation", "preparation_id", " *"],
+  ["Coltura", "Culture", "culture_id", ""],
+  ["Piastra", "Plate", "plate_id", " *"],
+  ["Pozzetto", "Well", "well_id", " *"],
+  ["Livello", "Level", "factor_level", " *"],
+  ["Lotto", "Batch", "batch_id", ""],
+  ["Giorno", "Day", "day_id", ""],
+  ["Operatore", "Operator", "operator_id", ""],
+  ["Incubatore", "Incubator", "incubator_id", ""],
+  ["Timepoint", "Timepoint", "timepoint", ""],
+  ["Endpoint", "Endpoint", "endpoint_id", " *"],
+  ["Stato", "Status", "lifecycle_status", " *"],
+  ["Motivo esclusione", "Exclusion reason", "exclusion_reason", ""],
+  ["File", "File", "file_ref", ""],
+];
+
+const PHASE_LABEL: Record<string, { it: string; en: string }> = {
+  planned_n: { it: "Pianificati", en: "Planned" },
+  allocated_n: { it: "Assegnati", en: "Allocated" },
+  treated_n: { it: "Trattati", en: "Treated" },
+  observed_n: { it: "Osservati", en: "Observed" },
+  excluded_n: { it: "Esclusi", en: "Excluded" },
+  analysed_n: { it: "Analizzati", en: "Analysed" },
+};
+
+const LEVEL_LABEL: Record<string, { it: string; en: string }> = {
+  Well: { it: "Pozzetto", en: "Well" },
+  Plate: { it: "Piastra", en: "Plate" },
+  UNKNOWN: { it: "Non noto", en: "Unknown" },
+  TRUE: { it: "Sì", en: "Yes" },
+  FALSE: { it: "No", en: "No" },
+};
 
 const LIFECYCLE_STATUSES: LifecycleStatus[] = [
   "planned",
@@ -292,7 +330,7 @@ export function ProspectiveD0Workspace({
   const [rows, setRows] = useState<SampleSheetRow[]>(INITIAL_ROWS);
   const [experimentBlockId] = useState(createExperimentBlockId);
   const [compileResult, setCompileResult] = useState<ProspectiveD0CompileResponse | null>(null);
-  const [compileError, setCompileError] = useState<string | null>(null);
+  const [compileError, setCompileError] = useState<{ message: string; technical?: string } | null>(null);
   const [compiling, setCompiling] = useState(false);
   const compileGeneration = useRef(0);
   const [selectedEvidenceId, setSelectedEvidenceId] = useState("d0-evidence-factor");
@@ -571,19 +609,24 @@ export function ProspectiveD0Workspace({
           typeof detail === "object" && detail && "code" in detail
             ? String(detail.code)
             : "";
-        setCompileError(
-          [detailCode || error.message, `[HTTP ${error.status}]`]
+        setCompileError({
+          message: text(
+            language,
+            "Il motore locale ha rifiutato i dati: controlla i problemi elencati e riprova.",
+            "The local engine rejected the data: check the problems listed and try again.",
+          ),
+          technical: [detailCode || error.message, `[HTTP ${error.status}]`]
             .filter(Boolean)
             .join(" · "),
-        );
+        });
       } else {
-        setCompileError(
-          text(
+        setCompileError({
+          message: text(
             language,
-            "API locale non raggiungibile: l'anteprima client resta non autorevole.",
-            "Local API unavailable: the client preview remains non-authoritative.",
+            "Il motore locale non è raggiungibile: resta solo l’anteprima, che non è il risultato finale.",
+            "The local engine is unreachable: only the preview remains, and it is not the final result.",
           ),
-        );
+        });
       }
     } finally {
       if (compileGeneration.current === generation) setCompiling(false);
@@ -607,19 +650,18 @@ export function ProspectiveD0Workspace({
     >
       <div className="d0-heading">
         <div>
-          <span className="eyebrow">Core Profile v0.1-D · prospective-first</span>
           <h1 id="d0-heading">
-            {text(language, "Progettazione prospettica D0", "Prospective D0 design")}
+            {text(language, "Pianifica un esperimento su piastra", "Plan a plate experiment")}
           </h1>
           <p>
             {text(
               language,
-              "Template vincolato per colture cellulari su piastra. La determinabilità è derivata: non è una scelta dell'utente.",
-              "Constrained template for plate-based cell cultures. Determinability is derived, never user-selected.",
+              "Modello semplice per colture cellulari in piastra: un fattore con due livelli e un endpoint. N-Truth ricava da solo se unità sperimentale e n si possono determinare: non lo scegli tu, e non equivale ad approvare il disegno.",
+              "A simple template for cell cultures in plates: one factor with two levels and one endpoint. N-Truth works out by itself whether the experimental unit and n can be determined: you do not choose it, and it is not approval of the design.",
             )}
           </p>
         </div>
-        <div className="d0-scope-chips" aria-label={text(language, "Perimetro D0", "D0 scope")}>
+        <div className="d0-scope-chips" aria-label={text(language, "Cosa copre questo modello", "What this template covers")}>
           <span><FlaskConical size={14} /> {text(language, "Colture + piastre", "Cultures + plates")}</span>
           <span>1 {text(language, "fattore", "factor")}</span>
           <span>2 {text(language, "livelli", "levels")}</span>
@@ -627,12 +669,12 @@ export function ProspectiveD0Workspace({
         </div>
       </div>
 
-      <nav className="d0-stepper" aria-label={text(language, "Passi del wizard D0", "D0 wizard steps")}>
+      <nav className="d0-stepper" aria-label={text(language, "Passi della pianificazione", "Planning steps")}>
         {STEPS.map((item, index) => {
           const labels = [
             text(language, "Domanda", "Question"),
-            "Core Profile",
-            "SampleSheet",
+            text(language, "Disegno", "Design"),
+            text(language, "Campioni", "Samples"),
             text(language, "Verifica", "Review"),
           ];
           return (
@@ -651,26 +693,27 @@ export function ProspectiveD0Workspace({
 
       <div className="d0-layout">
         <div className="d0-step-content">
-          {localIssues.length > 0 && <div className="d0-validation-list" aria-label={text(language, "Errori del draft D0", "D0 draft errors")}>
-            <div><strong>{text(language, "Fatti, invarianti o limiti di profilo da risolvere", "Facts, invariants, or profile limits to resolve")}</strong>
+          {localIssues.length > 0 && <div className="d0-validation-list" aria-label={text(language, "Errori nella bozza", "Errors in the draft")}>
+            <div><strong>{text(language, "Da sistemare prima di procedere", "To fix before you continue")}</strong>
               <ValidationSummary issues={localIssues} language={language} onNavigate={navigateToField} />
             </div>
           </div>}
           {(compileError || compileIssues.length > 0) && <div className="d0-validation-list" role={compileError ? "alert" : undefined}>
-            <div><strong>{compileError ? text(language, "Compilazione canonica non completata", "Canonical compilation did not complete") : text(language, "Issue canoniche", "Canonical issues")}</strong>
-              {compileError && <p>{compileError}</p>}
+            <div><strong>{compileError ? text(language, "Il motore locale non ha completato il calcolo", "The local engine did not complete the computation") : text(language, "Problemi da risolvere", "Problems to resolve")}</strong>
+              {compileError && <p>{compileError.message}</p>}
+              {compileError?.technical && <TechnicalDetails language={language}><p><code>{compileError.technical}</code></p></TechnicalDetails>}
               <ValidationSummary issues={compileIssues} language={language} onNavigate={navigateToField} />
             </div>
           </div>}
           {step === "scope" && (
             <div className="d0-form-section">
               <div className="d0-section-title">
-                <div><span className="eyebrow">01 · scope</span><h2>{text(language, "Domanda e target", "Question and target")}</h2></div>
-                <span className="d0-fixed-badge">D0 fixed</span>
+                <div><h2>{text(language, "La domanda dell’esperimento", "The experiment question")}</h2></div>
+                <span className="d0-fixed-badge">{text(language, "Modello fisso", "Fixed template")}</span>
               </div>
               <div className="d0-domain-callout">
                 <ClipboardList size={19} />
-                <div><strong>{text(language, "Template di dominio", "Domain template")}</strong><span>{text(language, "Colture cellulari · well plate · contrasto monofattoriale", "Cell cultures · well plate · one-factor contrast")}</span></div>
+                <div><strong>{text(language, "Tipo di esperimento", "Experiment type")}</strong><span>{text(language, "Colture cellulari · piastra multipozzetto · confronto tra due livelli di un fattore", "Cell cultures · multi-well plate · comparison of two levels of one factor")}</span></div>
               </div>
               <div className="d0-field-grid">
                 <label className="field-label d0-wide">
@@ -678,9 +721,9 @@ export function ProspectiveD0Workspace({
                   <textarea {...draftProps("question")} aria-required="true" value={draft.question} rows={2} onChange={(event) => updateDraft("question", event.target.value)} />
                 </label>
                 <label className="field-label d0-wide">
-                  <span>{text(language, "Target inferenziale", "Inference target")} <span aria-hidden="true">*</span></span>
+                  <span>{text(language, "Su cosa vuoi trarre la conclusione", "What you want to draw conclusions about")} <span aria-hidden="true">*</span></span>
                   <input {...draftProps("inferenceTarget")} aria-required="true" value={draft.inferenceTarget} onChange={(event) => updateDraft("inferenceTarget", event.target.value)} />
-                  <small>{text(language, "Dichiarare a quale popolazione o insieme di unità si estende il contrasto.", "State the population or unit set to which the contrast extends.")}</small>
+                  <small>{text(language, "Indica a quale popolazione o insieme di unità si estende il confronto.", "State the population or set of units the comparison extends to.")}</small>
                 </label>
               </div>
             </div>
@@ -689,8 +732,8 @@ export function ProspectiveD0Workspace({
           {step === "profile" && (
             <div className="d0-form-section">
               <div className="d0-section-title">
-                <div><span className="eyebrow">02 · Core Profile</span><h2>{text(language, "Fattore, allocazione ed endpoint", "Factor, allocation and endpoint")}</h2></div>
-                <span className="d0-fixed-badge">1 × 2 × 1</span>
+                <div><h2>{text(language, "Fattore, assegnazione ed endpoint", "Factor, assignment and endpoint")}</h2></div>
+                <span className="d0-fixed-badge">{text(language, "1 fattore · 2 livelli · 1 endpoint", "1 factor · 2 levels · 1 endpoint")}</span>
               </div>
               <div className="d0-field-grid">
                 <label className="field-label">
@@ -698,12 +741,12 @@ export function ProspectiveD0Workspace({
                   <input {...draftProps("factorName")} aria-label={text(language, "Fattore primario", "Primary factor")} value={draft.factorName} onChange={(event) => updateDraft("factorName", event.target.value)} />
                 </label>
                 <label className="field-label">
-                  factor_kind *
-                  <select {...draftProps("factorKind")} aria-label="factor_kind" value={draft.factorKind} onChange={(event) => updateDraft("factorKind", event.target.value as D0DesignDraft["factorKind"])}>
-                    <option value="treatment">treatment</option><option value="genotype">genotype</option><option value="dose">dose</option><option value="time">time</option><option value="diet">diet</option><option value="other">other</option><option value="unknown">unknown</option>
+                  <span>{text(language, "Tipo di fattore", "Factor type")} * <TechToken>factor_kind</TechToken></span>
+                  <select {...draftProps("factorKind")} aria-label={text(language, "Tipo di fattore", "Factor type")} value={draft.factorKind} onChange={(event) => updateDraft("factorKind", event.target.value as D0DesignDraft["factorKind"])}>
+                    <option value="treatment">{text(language, "Trattamento", "Treatment")}</option><option value="genotype">{text(language, "Genotipo", "Genotype")}</option><option value="dose">Dose</option><option value="time">{text(language, "Tempo", "Time")}</option><option value="diet">{text(language, "Dieta", "Diet")}</option><option value="other">{text(language, "Altro", "Other")}</option><option value="unknown">{text(language, "Non noto", "Unknown")}</option>
                   </select>
                 </label>
-                <div className="d0-readonly-field"><span>{text(language, "Numero fattori", "Factor count")}</span><strong>1</strong><small>{text(language, "Bloccato dal profilo D0", "Locked by the D0 profile")}</small></div>
+                <div className="d0-readonly-field"><span>{text(language, "Numero fattori", "Factor count")}</span><strong>1</strong><small>{text(language, "Fisso in questo modello", "Fixed in this template")}</small></div>
                 <label className="field-label">
                   {text(language, "Livello A", "Level A")} *
                   <input {...draftProps("levelA")} value={draft.levelA} onChange={(event) => updateDraft("levelA", event.target.value)} />
@@ -713,67 +756,69 @@ export function ProspectiveD0Workspace({
                   <input {...draftProps("levelB")} value={draft.levelB} onChange={(event) => updateDraft("levelB", event.target.value)} />
                 </label>
                 <label className="field-label">
-                  allocation_level *
-                  <select {...draftProps("allocationLevel")} aria-label="allocation_level" value={draft.allocationLevel} onChange={(event) => updateDraft("allocationLevel", event.target.value as D0DesignDraft["allocationLevel"])}>
-                    <option value="Well">Well</option><option value="Plate">Plate</option><option value="UNKNOWN">UNKNOWN</option>
+                  <span>{text(language, "Unità a cui assegni il trattamento", "Unit you assign the treatment to")} * <TechToken>allocation_level</TechToken></span>
+                  <select {...draftProps("allocationLevel")} aria-label={text(language, "Unità a cui assegni il trattamento", "Unit you assign the treatment to")} value={draft.allocationLevel} onChange={(event) => updateDraft("allocationLevel", event.target.value as D0DesignDraft["allocationLevel"])}>
+                    <option value="Well">{text(language, "Pozzetto", "Well")}</option><option value="Plate">{text(language, "Piastra", "Plate")}</option><option value="UNKNOWN">{text(language, "Non noto", "Unknown")}</option>
                   </select>
                 </label>
                 <label className="field-label">
-                  application_level
-                  <select {...draftProps("applicationLevel")} aria-label="application_level" value={draft.applicationLevel} onChange={(event) => updateDraft("applicationLevel", event.target.value as D0DesignDraft["applicationLevel"])}>
-                    <option value="Well">Well</option><option value="Plate">Plate</option><option value="UNKNOWN">UNKNOWN</option>
+                  <span>{text(language, "Unità su cui applichi il trattamento", "Unit you apply the treatment to")} <TechToken>application_level</TechToken></span>
+                  <select {...draftProps("applicationLevel")} aria-label={text(language, "Unità su cui applichi il trattamento", "Unit you apply the treatment to")} value={draft.applicationLevel} onChange={(event) => updateDraft("applicationLevel", event.target.value as D0DesignDraft["applicationLevel"])}>
+                    <option value="Well">{text(language, "Pozzetto", "Well")}</option><option value="Plate">{text(language, "Piastra", "Plate")}</option><option value="UNKNOWN">{text(language, "Non noto", "Unknown")}</option>
                   </select>
                 </label>
                 <label className="field-label">
-                  independently_assigned *
-                  <select {...draftProps("independentlyAssigned")} aria-label={text(language, "Indipendenza dell'assegnazione", "Assignment independence")} value={draft.independentlyAssigned} onChange={(event) => updateDraft("independentlyAssigned", event.target.value as D0DesignDraft["independentlyAssigned"])}>
-                    <option value="TRUE">TRUE</option><option value="FALSE">FALSE</option><option value="UNKNOWN">UNKNOWN</option>
+                  <span>{text(language, "Ogni unità è stata assegnata in modo indipendente?", "Was each unit assigned independently?")} * <TechToken>independently_assigned</TechToken></span>
+                  <select {...draftProps("independentlyAssigned")} aria-label={text(language, "Ogni unità è stata assegnata in modo indipendente?", "Was each unit assigned independently?")} value={draft.independentlyAssigned} onChange={(event) => updateDraft("independentlyAssigned", event.target.value as D0DesignDraft["independentlyAssigned"])}>
+                    <option value="TRUE">{text(language, "Sì", "Yes")}</option><option value="FALSE">No</option><option value="UNKNOWN">{text(language, "Non so", "I don't know")}</option>
                   </select>
-                  <small>{text(language, "Tri-state obbligatorio; gli ID non provano indipendenza.", "Required tri-state; IDs do not prove independence.")}</small>
+                  <small>{text(language, "Obbligatorio. Avere codici diversi non dimostra che le unità siano indipendenti.", "Required. Having different IDs does not show that units are independent.")}</small>
                 </label>
                 <label className="field-label">
-                  independence_mechanism {draft.independentlyAssigned === "TRUE" ? "*" : ""}
-                  <textarea {...draftProps("independenceMechanism")} value={draft.independenceMechanism} rows={2} onChange={(event) => updateDraft("independenceMechanism", event.target.value)} />
+                  <span>{text(language, "Come hai garantito l’indipendenza", "How you ensured independence")} {draft.independentlyAssigned === "TRUE" ? "*" : ""} <TechToken>independence_mechanism</TechToken></span>
+                  <textarea {...draftProps("independenceMechanism")} aria-label={text(language, "Come hai garantito l’indipendenza", "How you ensured independence")} value={draft.independenceMechanism} rows={2} onChange={(event) => updateDraft("independenceMechanism", event.target.value)} />
+                  <small>{text(language, "es. randomizzazione documentata dei pozzetti prima del trattamento", "e.g. documented randomisation of wells before treatment")}</small>
                 </label>
                 <label className="field-label d0-wide">
-                  shared_environment
-                  <input {...draftProps("sharedEnvironment")} value={draft.sharedEnvironment} onChange={(event) => updateDraft("sharedEnvironment", event.target.value)} />
+                  <span>{text(language, "Cosa condividono le unità", "What the units share")} <TechToken>shared_environment</TechToken></span>
+                  <input {...draftProps("sharedEnvironment")} aria-label={text(language, "Cosa condividono le unità", "What the units share")} value={draft.sharedEnvironment} onChange={(event) => updateDraft("sharedEnvironment", event.target.value)} />
+                  <small>{text(language, "es. stessa piastra, incubatore, giornata di acquisizione", "e.g. same plate, incubator, acquisition day")}</small>
                 </label>
                 <label className="field-label">
                   {text(language, "Endpoint primario", "Primary endpoint")} *
                   <input {...draftProps("endpointName")} value={draft.endpointName} onChange={(event) => updateDraft("endpointName", event.target.value)} />
                 </label>
                 <label className="field-label">
-                  endpoint_id *
-                  <input {...draftProps("endpointId")} value={draft.endpointId} onChange={(event) => updateDraft("endpointId", event.target.value)} />
+                  <span>{text(language, "Codice dell’endpoint", "Endpoint ID")} * <TechToken>endpoint_id</TechToken></span>
+                  <input {...draftProps("endpointId")} aria-label={text(language, "Codice dell’endpoint", "Endpoint ID")} value={draft.endpointId} onChange={(event) => updateDraft("endpointId", event.target.value)} />
                 </label>
-                <div className="d0-readonly-field"><span>measured_on</span><strong>Well</strong><small>{text(language, "Un solo endpoint primario nel D0", "One primary endpoint in D0")}</small></div>
-                <div className="d0-readonly-field"><span>{text(language, "Contrasto primario", "Primary contrast")}</span><strong>{draft.levelA || "A"} vs {draft.levelB || "B"}</strong><small>{text(language, "Derivato dai due livelli", "Derived from the two levels")}</small></div>
+                <div className="d0-readonly-field"><span>{text(language, "Misurato su", "Measured on")} <TechToken>measured_on</TechToken></span><strong>{text(language, "Pozzetto", "Well")}</strong><small>{text(language, "Un solo endpoint primario in questo modello", "One primary endpoint in this template")}</small></div>
+                <div className="d0-readonly-field"><span>{text(language, "Confronto principale", "Main comparison")}</span><strong>{draft.levelA || "A"} vs {draft.levelB || "B"}</strong><small>{text(language, "Derivato dai due livelli", "Derived from the two levels")}</small></div>
                 <label className="field-label">
-                  target_biological_unit *
-                  <select {...draftProps("targetBiologicalUnit")} aria-label="target_biological_unit" value={draft.targetBiologicalUnit} onChange={(event) => updateDraft("targetBiologicalUnit", event.target.value as D0DesignDraft["targetBiologicalUnit"])}>
-                    <option value="Well">Well</option><option value="Plate">Plate</option>
+                  <span>{text(language, "Unità biologica su cui vuoi concludere", "Biological unit you want to conclude about")} * <TechToken>target_biological_unit</TechToken></span>
+                  <select {...draftProps("targetBiologicalUnit")} aria-label={text(language, "Unità biologica su cui vuoi concludere", "Biological unit you want to conclude about")} value={draft.targetBiologicalUnit} onChange={(event) => updateDraft("targetBiologicalUnit", event.target.value as D0DesignDraft["targetBiologicalUnit"])}>
+                    <option value="Well">{text(language, "Pozzetto", "Well")}</option><option value="Plate">{text(language, "Piastra", "Plate")}</option>
                   </select>
                 </label>
                 <label className="field-label">
-                  effect_measure *
-                  <input {...draftProps("effectMeasure")} aria-label="effect_measure" value={draft.effectMeasure} onChange={(event) => updateDraft("effectMeasure", event.target.value)} />
+                  <span>{text(language, "Misura dell’effetto", "Effect measure")} * <TechToken>effect_measure</TechToken></span>
+                  <input {...draftProps("effectMeasure")} aria-label={text(language, "Misura dell’effetto", "Effect measure")} value={draft.effectMeasure} onChange={(event) => updateDraft("effectMeasure", event.target.value)} />
                 </label>
                 <label className="field-label d0-wide">
-                  target_population_or_unit *
-                  <input {...draftProps("estimandTargetPopulation")} aria-label="target_population_or_unit" value={draft.estimandTargetPopulation} onChange={(event) => updateDraft("estimandTargetPopulation", event.target.value)} />
+                  <span>{text(language, "A chi si applica la conclusione", "Who the conclusion applies to")} * <TechToken>target_population_or_unit</TechToken></span>
+                  <input {...draftProps("estimandTargetPopulation")} aria-label={text(language, "A chi si applica la conclusione", "Who the conclusion applies to")} value={draft.estimandTargetPopulation} onChange={(event) => updateDraft("estimandTargetPopulation", event.target.value)} />
                 </label>
                 <label className="field-label">
-                  generalization_level *
-                  <input {...draftProps("generalizationLevel")} aria-label="generalization_level" value={draft.generalizationLevel} onChange={(event) => updateDraft("generalizationLevel", event.target.value)} />
+                  <span>{text(language, "Fino a dove generalizzi", "How far you generalise")} * <TechToken>generalization_level</TechToken></span>
+                  <input {...draftProps("generalizationLevel")} aria-label={text(language, "Fino a dove generalizzi", "How far you generalise")} value={draft.generalizationLevel} onChange={(event) => updateDraft("generalizationLevel", event.target.value)} />
                 </label>
                 <label className="field-label">
-                  estimand_condition
-                  <input {...draftProps("estimandCondition")} aria-label="estimand_condition" value={draft.estimandCondition} onChange={(event) => updateDraft("estimandCondition", event.target.value)} />
+                  <span>{text(language, "Condizione dell’effetto (facoltativa)", "Condition of the effect (optional)")} <TechToken>estimand_condition</TechToken></span>
+                  <input {...draftProps("estimandCondition")} aria-label={text(language, "Condizione dell’effetto (facoltativa)", "Condition of the effect (optional)")} value={draft.estimandCondition} onChange={(event) => updateDraft("estimandCondition", event.target.value)} />
                 </label>
                 <label className="field-label">
-                  reviewer_role *
-                  <input {...draftProps("reviewerRole")} aria-label="reviewer_role" value={draft.reviewerRole} onChange={(event) => updateDraft("reviewerRole", event.target.value)} />
+                  <span>{text(language, "Il tuo ruolo", "Your role")} * <TechToken>reviewer_role</TechToken></span>
+                  <input {...draftProps("reviewerRole")} aria-label={text(language, "Il tuo ruolo", "Your role")} value={draft.reviewerRole} onChange={(event) => updateDraft("reviewerRole", event.target.value)} />
                 </label>
               </div>
             </div>
@@ -782,16 +827,16 @@ export function ProspectiveD0Workspace({
           {step === "samples" && (
             <div className="d0-form-section">
               <div className="d0-section-title">
-                <div><span className="eyebrow">03 · Appendix O</span><h2>SampleSheetSpec D0</h2></div>
+                <div><h2>{text(language, "Elenco dei campioni (sample sheet)", "Sample sheet")}</h2></div>
                 <button className="button secondary compact" onClick={addRow}><Plus size={15} /> {text(language, "Aggiungi riga", "Add row")}</button>
               </div>
               <p className="d0-instruction">
-                {text(language, "Gli header source_id e preparation_id sono obbligatori, ma una cella può restare vuota per rappresentare null: non usare NULL, unknown o altri segnaposto. Compila day_id, operator_id e incubator_id quando possono rivelare confondimento; usa ID pseudonimi, mai nomi. Gli ID non dimostrano indipendenza.", "The source_id and preparation_id headers are required, but a cell may be left blank to represent null: do not use NULL, unknown, or other placeholders. Fill day_id, operator_id and incubator_id when they may reveal confounding; use pseudonymous IDs, never names. IDs do not establish independence.")}
+                {text(language, "Una riga per campione. Le colonne source_id e preparation_id devono esserci, ma una cella può restare vuota se il dato manca: non usare NULL, unknown o altri segnaposto. Compila day_id, operator_id e incubator_id quando potrebbero spiegare differenze tra i gruppi; usa codici, mai nomi di persone. Codici diversi non dimostrano che le unità siano indipendenti.", "One row per sample. The source_id and preparation_id columns must be present, but a cell may stay blank when the value is missing: do not use NULL, unknown or other placeholders. Fill in day_id, operator_id and incubator_id when they could explain differences between groups; use codes, never people's names. Different IDs do not show that units are independent.")}
               </p>
               <div className="d0-table-wrap">
                 <table className="d0-sample-table" aria-label="SampleSheet D0">
                   <thead><tr>
-                    <th>sample_id *</th><th>source_id *</th><th>preparation_id *</th><th>culture_id</th><th>plate_id <sup>D0</sup></th><th>well_id <sup>D0</sup></th><th>{dynamicFactorColumn} *</th><th>batch_id</th><th>day_id</th><th>operator_id</th><th>incubator_id</th><th>timepoint</th><th>endpoint_id</th><th>lifecycle_status *</th><th>exclusion_reason</th><th>file_ref</th><th><span className="sr-only">{text(language, "Azioni", "Actions")}</span></th>
+                    {SAMPLE_COLUMNS.map(([plainIt, plainEn, key, mark]) => <th key={key}><span className="th-plain">{text(language, plainIt, plainEn)}{mark}</span><code>{key === "factor_level" ? dynamicFactorColumn : key}</code></th>)}<th><span className="sr-only">{text(language, "Azioni", "Actions")}</span></th>
                   </tr></thead>
                   <tbody>
                     {rows.map((row, index) => (
@@ -819,7 +864,7 @@ export function ProspectiveD0Workspace({
                 </table>
               </div>
               <details className="d0-schema-details">
-                <summary>{text(language, "Dizionario completo delle colonne Appendix O", "Complete Appendix O column dictionary")}</summary>
+                <summary>{text(language, "Cosa va in ogni colonna", "What goes in each column")}</summary>
                 <div className="d0-table-wrap"><table><thead><tr><th>{text(language, "Colonna", "Column")}</th><th>{text(language, "Tipo", "Type")}</th><th>{text(language, "Obbligo", "Requirement")}</th><th>{text(language, "Nota", "Note")}</th></tr></thead><tbody>{SAMPLE_SCHEMA.map(([name, type, requirement, note]) => <tr key={name}><td><code>{name}</code></td><td>{type}</td><td>{requirement}</td><td>{note}</td></tr>)}</tbody></table></div>
               </details>
             </div>
@@ -828,50 +873,53 @@ export function ProspectiveD0Workspace({
           {step === "review" && (
             <div className="d0-review">
               <div className="d0-section-title">
-                <div><span className="eyebrow">04 · canonical API compile</span><h2>{text(language, "Verifica, evidenze e proof trace", "Validation, evidence and proof trace")}</h2></div>
-                <button className="button primary" disabled={compiling} onClick={() => void compileCanonical()}><Check size={16} /> {compiling ? text(language, "Compilazione…", "Compiling…") : text(language, "Compila con verificatore D0", "Compile with D0 verifier")}</button>
+                <div><h2>{text(language, "Verifica e risultato", "Check and result")}</h2></div>
+                <button className="button primary" disabled={compiling} onClick={() => void compileCanonical()}><Check size={16} /> {compiling ? text(language, "Calcolo in corso…", "Computing…") : text(language, "Calcola con il motore locale", "Compute with the local engine")}</button>
               </div>
               <div className={`d0-compile-result state-${determinability.toLocaleLowerCase()}`} role="status">
-                <div><span>{compileResult ? text(language, "Risultato canonico API", "Canonical API result") : text(language, "Anteprima client non autorevole", "Non-authoritative client preview")}</span><strong>{determinability}</strong></div>
+                <div><span>{compileResult ? text(language, "Risultato del motore locale", "Local engine result") : text(language, "Anteprima: controllo rapido, non definitivo", "Preview: quick check, not final")}</span><strong>{TYPED_STATE_LABEL[determinability] ? text(language, TYPED_STATE_LABEL[determinability].it, TYPED_STATE_LABEL[determinability].en) : determinability}</strong> <TechToken>{determinability}</TechToken></div>
                 <p>{STATE_COPY.find((item) => item.state === determinability)?.[language === "it" ? "outputIt" : "outputEn"]}</p>
-                {!compileResult && <small>{text(language, "Il valore live è solo un controllo client. Compila per ottenere il risultato del motore Python; nessun gold o verdetto scientifico viene creato.", "The live value is only a client check. Compile to obtain the Python engine result; no gold label or scientific verdict is created.")}</small>}
+                {!compileResult && <small>{text(language, "Questo valore si aggiorna mentre scrivi ed è solo un controllo rapido. Premi «Calcola con il motore locale» per il risultato vero e proprio.", "This value updates as you type and is only a quick check. Press “Compute with the local engine” for the actual result.")}</small>}
+                <small>{text(language, "Poter ricavare unità sperimentale e n non significa che il disegno sia approvato, né è un giudizio scientifico.", "Being able to work out the experimental unit and n does not mean the design is approved, nor is it a scientific judgement.")}</small>
               </div>
 
               {compileResult && (
                 <section className="d0-result-section" aria-labelledby="canonical-d0-heading">
-                  <div className="d0-subheading"><div><span className="eyebrow">{`${D0_RULESET_ID}@${D0_RULESET_VERSION}`} · API</span><h3 id="canonical-d0-heading">{text(language, "Esito canonico del compilatore", "Canonical compiler result")}</h3></div><span className={`rule-outcome outcome-${compileResult.ready_for_handoff ? "fired" : "abstained"}`}>{compileResult.ready_for_handoff ? "READY" : "WITHHELD"}</span></div>
+                  <div className="d0-subheading"><div><h3 id="canonical-d0-heading">{text(language, "Dettaglio del risultato", "Result details")}</h3></div><span className={`rule-outcome outcome-${compileResult.ready_for_handoff ? "fired" : "abstained"}`}><PlainTyped language={language} token={compileResult.ready_for_handoff ? "READY" : "WITHHELD"} /></span></div>
                   <div className="d0-scope-band">
-                    <span><strong>capability</strong> {compileResult.capability.status}</span>
-                    <span><strong>hard_verifier</strong> {compileResult.verification.status}</span>
-                    <span><strong>session</strong> {compileResult.session_persistence}</span>
-                    <span><strong>scientific_validation</strong> {compileResult.scientific_validation_status}</span>
+                    <span><strong>{text(language, "Il modello copre il caso?", "Does the template cover the case?")}</strong> <TechToken>{compileResult.capability.status}</TechToken></span>
+                    <span><strong>{text(language, "Controlli di coerenza", "Consistency checks")}</strong> <TechToken>{compileResult.verification.status}</TechToken></span>
+                    <span><strong>{text(language, "Dove resta il risultato", "Where the result is kept")}</strong> <TechToken>{compileResult.session_persistence}</TechToken></span>
+                    <span><strong>{text(language, "Validazione scientifica", "Scientific validation")}</strong> <TechToken>{compileResult.scientific_validation_status}</TechToken></span>
                   </div>
-                  <p><strong>compilation_id:</strong> <code>{compileResult.compilation_id}</code> · <strong>ruleset SHA-256:</strong> <code>{compileResult.ruleset_checksum.slice(0, 16)}…</code></p>
+                  <TechnicalDetails language={language}>
+                    <p><strong>compilation_id:</strong> <code>{compileResult.compilation_id}</code> · <strong>ruleset:</strong> <code>{`${D0_RULESET_ID}@${D0_RULESET_VERSION}`}</code> · <strong>SHA-256:</strong> <code>{compileResult.ruleset_checksum.slice(0, 16)}…</code></p>
+                  </TechnicalDetails>
                   {(compileResult.capability.reason_codes.length > 0 || compileResult.capability.details.length > 0) && (
                     <div className="d0-validation-list">
                       <AlertTriangle size={18} />
-                      <div><strong>{text(language, "Motivi del capability gate", "Capability-gate reasons")}</strong><ul>{compileResult.capability.reason_codes.map((code) => <li key={code}><code>{code}</code></li>)}{compileResult.capability.details.map((detail) => <li key={detail}>{detail}</li>)}</ul></div>
+                      <div><strong>{text(language, "Perché il modello non copre del tutto il caso", "Why the template does not fully cover the case")}</strong><ul>{compileResult.capability.reason_codes.map((code) => <li key={code}><code>{code}</code></li>)}{compileResult.capability.details.map((detail) => <li key={detail}>{detail}</li>)}</ul></div>
                     </div>
                   )}
                   {(compileResult.verification.violations.length > 0 || compileResult.verification.warnings.length > 0) && (
                     <div className="d0-validation-list">
                       <AlertTriangle size={18} />
-                      <div><strong>{text(language, "Traccia hard-verifier", "Hard-verifier trace")}</strong><ul>{[...compileResult.verification.violations, ...compileResult.verification.warnings].map((violation, index) => <li key={`${violation.code}-${index}`}><code>{violation.code}</code> · {violation.message}</li>)}</ul></div>
+                      <div><strong>{text(language, "Problemi di coerenza trovati", "Consistency problems found")}</strong><ul>{[...compileResult.verification.violations, ...compileResult.verification.warnings].map((violation, index) => <li key={`${violation.code}-${index}`}><code>{violation.code}</code> · {violation.message}</li>)}</ul></div>
                     </div>
                   )}
                   {compileResult.block.unit_assessments.length > 0 && (
                     <div className="d0-table-wrap">
-                      <table className="d0-count-table" aria-label={text(language, "Unita e n canonici API", "Canonical API units and n")}>
-                        <thead><tr><th>scope</th><th>{text(language, "Unita", "Units")}</th><th>n</th><th>inferability</th><th>evidence</th></tr></thead>
+                      <table className="d0-count-table" aria-label={text(language, "Unità e n calcolati", "Computed units and n")}>
+                        <thead><tr><th>{text(language, "Gruppo · endpoint · timepoint", "Group · endpoint · timepoint")}</th><th>{text(language, "Unità", "Units")}</th><th>n</th><th>{text(language, "Si può concludere?", "Can you conclude?")}</th><th>{text(language, "Fonte", "Source")}</th></tr></thead>
                         <tbody>{compileResult.block.unit_assessments.map((assessment) => <tr key={assessment.id}><td>{assessment.scope.group ?? "—"} · {assessment.scope.endpoint_id ?? "—"} · {assessment.scope.timepoint ?? "—"}</td><td>bio={assessment.biological_unit ?? "—"}; allocation={assessment.allocation_unit_candidate ?? "—"}; EU={assessment.experimental_unit ?? "—"}; obs={assessment.observational_unit ?? "—"}; analytical={assessment.analytical_unit ?? "—"}</td><td>planned={assessment.n_planned ?? "—"}; independent={assessment.n_independent ?? "—"}; sources={assessment.biological_source_count ?? "—"}</td><td>{assessment.inferability}</td><td>{assessment.evidence_ids.map((evidenceId) => <button key={evidenceId} className="link-button" onClick={() => setSelectedCanonicalEvidenceId(evidenceId)}>{evidenceId}</button>)}</td></tr>)}</tbody>
                       </table>
-                      {compileResult.block.unit_assessments.flatMap((assessment) => assessment.conditional_scenarios).map((scenario) => <div key={`${scenario.rule_id}-${scenario.conditional_on}`} className="d0-validation-list"><AlertTriangle size={18} /><div><strong>{text(language, "Ramo canonico condizionale", "Canonical conditional branch")} · {scenario.rule_id}</strong><p>{scenario.question}</p><p><code>if_confirmed</code> {JSON.stringify(scenario.if_confirmed)} · <code>if_rejected</code> {JSON.stringify(scenario.if_rejected)}</p>{scenario.evidence_ids.map((evidenceId) => <button key={evidenceId} className="link-button" onClick={() => setSelectedCanonicalEvidenceId(evidenceId)}>{evidenceId}</button>)}</div></div>)}
+                      {compileResult.block.unit_assessments.flatMap((assessment) => assessment.conditional_scenarios).map((scenario) => <div key={`${scenario.rule_id}-${scenario.conditional_on}`} className="d0-validation-list"><AlertTriangle size={18} /><div><strong>{text(language, "Il risultato dipende da questa risposta", "The result depends on this answer")}</strong> <TechToken>{scenario.rule_id}</TechToken><p>{scenario.question}</p><p><code>if_confirmed</code> {JSON.stringify(scenario.if_confirmed)} · <code>if_rejected</code> {JSON.stringify(scenario.if_rejected)}</p>{scenario.evidence_ids.map((evidenceId) => <button key={evidenceId} className="link-button" onClick={() => setSelectedCanonicalEvidenceId(evidenceId)}>{evidenceId}</button>)}</div></div>)}
                     </div>
                   )}
                   {compileResult.block.count_records.length > 0 && (
                     <div className="d0-table-wrap">
-                      <table className="d0-count-table" aria-label={text(language, "Conteggi canonici API", "Canonical API counts")}>
-                        <thead><tr><th>{text(language, "Tipo", "Kind")}</th><th>scope</th><th>{text(language, "Valore", "Value")}</th><th>{text(language, "Quantificatore", "Quantifier")}</th><th>evidence</th></tr></thead>
+                      <table className="d0-count-table" aria-label={text(language, "Conteggi calcolati", "Computed counts")}>
+                        <thead><tr><th>{text(language, "Tipo", "Kind")}</th><th>{text(language, "Unità · gruppo · fase", "Unit · group · phase")}</th><th>{text(language, "Valore", "Value")}</th><th>{text(language, "Precisione", "Precision")}</th><th>{text(language, "Fonte", "Source")}</th></tr></thead>
                         <tbody>{compileResult.block.count_records.map((count) => <tr key={count.count_id}><td><code>{count.kind}</code></td><td>{count.scope.unit_type ?? "—"} · {count.scope.group_or_level ?? "—"} · {count.scope.lifecycle ?? "—"}</td><td>{count.value ?? "—"}</td><td>{count.quantifier}</td><td>{count.evidence_ids.map((evidenceId) => <button key={evidenceId} className="link-button" onClick={() => setSelectedCanonicalEvidenceId(evidenceId)}>{evidenceId}</button>)}</td></tr>)}</tbody>
                       </table>
                     </div>
@@ -879,42 +927,42 @@ export function ProspectiveD0Workspace({
                   {compileResult.block.alerts.length > 0 && (
                     <div className="d0-validation-list">
                       <AlertTriangle size={18} />
-                      <div><strong>{text(language, "Alert canonici", "Canonical alerts")}</strong><ul>{compileResult.block.alerts.map((alert) => <li key={alert.id}><code>{alert.rule_id}</code> · {alert.severity} · {alert.message} {alert.evidence_ids.map((evidenceId) => <button key={evidenceId} className="link-button" onClick={() => setSelectedCanonicalEvidenceId(evidenceId)}>{evidenceId}</button>)}</li>)}</ul></div>
+                      <div><strong>{text(language, "Avvisi", "Warnings")}</strong><ul>{compileResult.block.alerts.map((alert) => <li key={alert.id}><code>{alert.rule_id}</code> · {alert.severity} · {alert.message} {alert.evidence_ids.map((evidenceId) => <button key={evidenceId} className="link-button" onClick={() => setSelectedCanonicalEvidenceId(evidenceId)}>{evidenceId}</button>)}</li>)}</ul></div>
                     </div>
                   )}
                   {compileResult.block.contradictions.length > 0 && (
                     <div className="d0-validation-list">
                       <AlertTriangle size={18} />
-                      <div><strong>{text(language, "Conflitti canonici trattenuti", "Retained canonical conflicts")}</strong><ul>{compileResult.block.contradictions.map((contradiction) => <li key={contradiction.id}>{contradiction.description}<ul>{contradiction.retained_interpretations.map((interpretation) => <li key={interpretation}>{interpretation}</li>)}</ul>{contradiction.evidence_ids.map((evidenceId) => <button key={evidenceId} className="link-button" onClick={() => setSelectedCanonicalEvidenceId(evidenceId)}>{evidenceId}</button>)}</li>)}</ul></div>
+                      <div><strong>{text(language, "Informazioni in contrasto (restano entrambe visibili)", "Conflicting information (both stay visible)")}</strong><ul>{compileResult.block.contradictions.map((contradiction) => <li key={contradiction.id}>{contradiction.description}<ul>{contradiction.retained_interpretations.map((interpretation) => <li key={interpretation}>{interpretation}</li>)}</ul>{contradiction.evidence_ids.map((evidenceId) => <button key={evidenceId} className="link-button" onClick={() => setSelectedCanonicalEvidenceId(evidenceId)}>{evidenceId}</button>)}</li>)}</ul></div>
                     </div>
                   )}
                   {compileResult.block.questions.length > 0 && (
                     <div className="d0-validation-list">
                       <AlertTriangle size={18} />
-                      <div><strong>{text(language, "Domande canoniche da risolvere", "Canonical questions to resolve")}</strong><ul>{compileResult.block.questions.slice(0, 8).map((question) => <li key={question.id}>{question.text}{question.missing_field ? <> · <code>{question.missing_field}</code></> : null}</li>)}</ul></div>
+                      <div><strong>{text(language, "Domande da chiarire", "Questions to clarify")}</strong><ul>{compileResult.block.questions.slice(0, 8).map((question) => <li key={question.id}>{question.text}{question.missing_field ? <> · <code>{question.missing_field}</code></> : null}</li>)}</ul></div>
                     </div>
                   )}
                   {compileResult.rule_evaluations.some((evaluation) => evaluation.outcome !== "not_applicable") && (
                     <details className="d0-schema-details">
-                      <summary>{text(language, "Valutazioni canoniche delle regole", "Canonical rule evaluations")}</summary>
-                      <div className="d0-table-wrap"><table><thead><tr><th>rule</th><th>outcome</th><th>scope</th><th>{text(language, "Astensione/eccezione", "Abstention/exception")}</th><th>evidence</th></tr></thead><tbody>{compileResult.rule_evaluations.filter((evaluation) => evaluation.outcome !== "not_applicable").map((evaluation, index) => <tr key={`${evaluation.rule_id}-${evaluation.scope_label}-${index}`}><td><code>{evaluation.rule_id}@{evaluation.rule_version}</code></td><td>{evaluation.outcome}</td><td>{evaluation.scope_label || "—"}</td><td>{evaluation.triggered_abstention ?? evaluation.triggered_exception ?? (evaluation.evidence_gap.join(", ") || "—")}</td><td>{Array.from(new Set(evaluation.premise_trace.flatMap((premise) => premise.evidence_ids))).map((evidenceId) => <button key={evidenceId} className="link-button" onClick={() => setSelectedCanonicalEvidenceId(evidenceId)}>{evidenceId}</button>)}</td></tr>)}</tbody></table></div>
+                      <summary>{text(language, "Regole valutate", "Rules evaluated")}</summary>
+                      <div className="d0-table-wrap"><table><thead><tr><th>{text(language, "Regola", "Rule")}</th><th>{text(language, "Esito", "Outcome")}</th><th>{text(language, "Ambito", "Scope")}</th><th>{text(language, "Perché non applicata / eccezione", "Why not applied / exception")}</th><th>{text(language, "Fonte", "Source")}</th></tr></thead><tbody>{compileResult.rule_evaluations.filter((evaluation) => evaluation.outcome !== "not_applicable").map((evaluation, index) => <tr key={`${evaluation.rule_id}-${evaluation.scope_label}-${index}`}><td><code>{evaluation.rule_id}@{evaluation.rule_version}</code></td><td>{evaluation.outcome}</td><td>{evaluation.scope_label || "—"}</td><td>{evaluation.triggered_abstention ?? evaluation.triggered_exception ?? (evaluation.evidence_gap.join(", ") || "—")}</td><td>{Array.from(new Set(evaluation.premise_trace.flatMap((premise) => premise.evidence_ids))).map((evidenceId) => <button key={evidenceId} className="link-button" onClick={() => setSelectedCanonicalEvidenceId(evidenceId)}>{evidenceId}</button>)}</td></tr>)}</tbody></table></div>
                     </details>
                   )}
                   <details className="d0-schema-details">
-                    <summary>{text(language, "Gerarchia canonica API", "Canonical API hierarchy")}</summary>
-                    <div className="d0-table-wrap"><table aria-label={text(language, "Nodi canonici API", "Canonical API nodes")}><thead><tr><th>node_id</th><th>type</th><th>label</th><th>evidence</th></tr></thead><tbody>{compileResult.block.hierarchy.nodes.map((node) => <tr key={node.id}><td><code>{node.id}</code></td><td>{node.type}</td><td>{node.label}</td><td>{node.evidence_ids.map((evidenceId) => <button key={evidenceId} className="link-button" onClick={() => setSelectedCanonicalEvidenceId(evidenceId)}>{evidenceId}</button>)}</td></tr>)}</tbody></table></div>
-                    <div className="d0-table-wrap"><table aria-label={text(language, "Relazioni canoniche API", "Canonical API relations")}><thead><tr><th>type</th><th>source</th><th>target</th><th>evidence</th></tr></thead><tbody>{compileResult.block.hierarchy.relations.map((relation) => <tr key={relation.id}><td>{relation.type}</td><td><code>{relation.source}</code></td><td><code>{relation.target}</code></td><td>{relation.evidence_ids.map((evidenceId) => <button key={evidenceId} className="link-button" onClick={() => setSelectedCanonicalEvidenceId(evidenceId)}>{evidenceId}</button>)}</td></tr>)}</tbody></table></div>
+                    <summary>{text(language, "Struttura calcolata (nodi e relazioni)", "Computed structure (nodes and relations)")}</summary>
+                    <div className="d0-table-wrap"><table aria-label={text(language, "Nodi della struttura", "Structure nodes")}><thead><tr><th>node_id</th><th>type</th><th>label</th><th>evidence</th></tr></thead><tbody>{compileResult.block.hierarchy.nodes.map((node) => <tr key={node.id}><td><code>{node.id}</code></td><td>{node.type}</td><td>{node.label}</td><td>{node.evidence_ids.map((evidenceId) => <button key={evidenceId} className="link-button" onClick={() => setSelectedCanonicalEvidenceId(evidenceId)}>{evidenceId}</button>)}</td></tr>)}</tbody></table></div>
+                    <div className="d0-table-wrap"><table aria-label={text(language, "Relazioni della struttura", "Structure relations")}><thead><tr><th>type</th><th>source</th><th>target</th><th>evidence</th></tr></thead><tbody>{compileResult.block.hierarchy.relations.map((relation) => <tr key={relation.id}><td>{relation.type}</td><td><code>{relation.source}</code></td><td><code>{relation.target}</code></td><td>{relation.evidence_ids.map((evidenceId) => <button key={evidenceId} className="link-button" onClick={() => setSelectedCanonicalEvidenceId(evidenceId)}>{evidenceId}</button>)}</td></tr>)}</tbody></table></div>
                   </details>
                   {selectedCanonicalEvidence && (
                     <section className="d0-result-section d0-evidence-view" aria-labelledby="canonical-evidence-heading">
-                      <div className="d0-subheading"><div><span className="eyebrow">canonical API evidence</span><h4 id="canonical-evidence-heading">{text(language, "Evidenza canonica sincronizzata", "Synchronized canonical evidence")}</h4></div><FileText size={18} /></div>
+                      <div className="d0-subheading"><div><h4 id="canonical-evidence-heading">{text(language, "Passaggio di origine", "Source passage")}</h4></div><FileText size={18} /></div>
                       <div className="source-locator"><Link2 size={14} /> {canonicalEvidenceLocator(selectedCanonicalEvidence)}</div>
                       <blockquote>{selectedCanonicalEvidence.text}</blockquote>
                       <div className="d0-evidence-meta"><span>{selectedCanonicalEvidence.evidence_type ?? "UNSPECIFIED"}</span><span>{selectedCanonicalEvidence.extraction_method ?? selectedCanonicalEvidence.parser_version}</span></div>
-                      <div className="d0-evidence-index" aria-label={text(language, "Indice evidenze canoniche", "Canonical evidence index")}>{compileResult.block.evidence.map((evidenceItem) => <button key={evidenceItem.id} className={evidenceItem.id === selectedCanonicalEvidence.id ? "active" : ""} onClick={() => setSelectedCanonicalEvidenceId(evidenceItem.id)}>{evidenceItem.id}</button>)}</div>
+                      <div className="d0-evidence-index" aria-label={text(language, "Indice dei passaggi", "Passage index")}>{compileResult.block.evidence.map((evidenceItem) => <button key={evidenceItem.id} className={evidenceItem.id === selectedCanonicalEvidence.id ? "active" : ""} onClick={() => setSelectedCanonicalEvidenceId(evidenceItem.id)}>{evidenceItem.id}</button>)}</div>
                     </section>
                   )}
-                  <small>{text(language, "Il risultato è registrato nella memoria del processo locale e non certifica validità scientifica, potenza o scelta del modello statistico.", "The result is stored in local process memory and does not certify scientific validity, power, or statistical-model choice.")}</small>
+                  <small>{text(language, "Il risultato resta in memoria solo finché il motore locale è attivo. Non certifica la validità scientifica, la potenza o la scelta del test statistico.", "The result stays in memory only while the local engine runs. It does not certify scientific validity, power, or the choice of statistical test.")}</small>
                 </section>
               )}
 
@@ -928,59 +976,59 @@ export function ProspectiveD0Workspace({
                 />
               )}
 
-              <div className="d0-client-preview" aria-label={text(language, "Anteprima client non autorevole", "Non-authoritative client preview")}>
+              <div className="d0-client-preview" aria-label={text(language, "Dettaglio dell’anteprima", "Preview details")}>
                 <div className="d0-validation-list">
                   <AlertTriangle size={18} />
-                  <div><strong>{text(language, "Dettaglio client non autorevole", "Non-authoritative client detail")}</strong><p>{text(language, "Le tabelle e la proof trace seguenti aiutano a compilare il draft, ma non sostituiscono conteggi, domande o valutazioni restituite dalla API.", "The following tables and proof trace help prepare the draft but do not replace counts, questions, or evaluations returned by the API.")}</p></div>
+                  <div><strong>{text(language, "Anteprima: aiuta a compilare, non è il risultato", "Preview: helps you fill in, it is not the result")}</strong><p>{text(language, "Le tabelle qui sotto si aggiornano mentre scrivi. Non sostituiscono conteggi, domande e valutazioni del motore locale.", "The tables below update as you type. They do not replace the counts, questions and evaluations of the local engine.")}</p></div>
                 </div>
 
               {previewDeterminability === "CONDITIONALLY_DETERMINATE" && (
                 <section className="d0-result-section conditional-branches" aria-labelledby="d0-conditional-heading">
-                  <div className="d0-subheading"><div><span className="eyebrow">client preview · if / then</span><h3 id="d0-conditional-heading">{text(language, "Rami condizionali materializzati", "Materialized conditional branches")}</h3></div></div>
-                  <p><strong>{text(language, "Domanda decisiva:", "Decisive question:")}</strong> {text(language, `Le unità ${draft.allocationLevel} sono state allocate indipendentemente ai livelli di ${draft.factorName}?`, `Were ${draft.allocationLevel} units independently allocated to ${draft.factorName} levels?`)}</p>
+                  <div className="d0-subheading"><div><h3 id="d0-conditional-heading">{text(language, "Due esiti possibili", "Two possible outcomes")}</h3></div></div>
+                  <p><strong>{text(language, "La domanda che decide:", "The deciding question:")}</strong> {text(language, `ogni unità (${draft.allocationLevel}) è stata assegnata a un livello di ${draft.factorName} in modo indipendente dalle altre?`, `was each unit (${draft.allocationLevel}) assigned to a level of ${draft.factorName} independently of the others?`)}</p>
                   <div className="field-grid">
-                    <div className="d0-readonly-field"><span>{text(language, "Se confermato", "If confirmed")}</span><strong>EU = {draft.allocationLevel}</strong><small>n({draft.levelA}) = {countUniqueAllocationUnits(rows, draft.levelA, draft.allocationLevel)}; n({draft.levelB}) = {countUniqueAllocationUnits(rows, draft.levelB, draft.allocationLevel)}</small></div>
-                    <div className="d0-readonly-field"><span>{text(language, "Se rifiutato", "If rejected")}</span><strong>EU = null; independent_n = null</strong><small>{text(language, "Identificare e contare l'unità superiore realmente allocata.", "Identify and count the higher-level unit that was actually allocated.")}</small></div>
+                    <div className="d0-readonly-field"><span>{text(language, "Se confermato", "If confirmed")}</span><strong>{text(language, "Unità sperimentale", "Experimental unit")}: {text(language, LEVEL_LABEL[draft.allocationLevel]?.it ?? draft.allocationLevel, LEVEL_LABEL[draft.allocationLevel]?.en ?? draft.allocationLevel)}</strong><small>n({draft.levelA}) = {countUniqueAllocationUnits(rows, draft.levelA, draft.allocationLevel)}; n({draft.levelB}) = {countUniqueAllocationUnits(rows, draft.levelB, draft.allocationLevel)}</small></div>
+                    <div className="d0-readonly-field"><span>{text(language, "Se non confermato", "If not confirmed")}</span><strong>{text(language, "Unità sperimentale e n non determinabili", "Experimental unit and n cannot be determined")}</strong><small>{text(language, "Individua e conta l’unità di livello superiore a cui hai davvero assegnato il trattamento.", "Find and count the higher-level unit you actually assigned the treatment to.")} <TechToken>EU = null; independent_n = null</TechToken></small></div>
                   </div>
                 </section>
               )}
 
               <section className="d0-result-section" aria-labelledby="determinability-heading">
-                <div className="d0-subheading"><div><span className="eyebrow">normative state machine</span><h3 id="determinability-heading">DeterminabilityState</h3></div><span className="d0-derived-label">{text(language, "Derivato · sola lettura", "Derived · read only")}</span></div>
-                <div className="d0-table-wrap"><table className="d0-state-table" aria-label={text(language, "Sette stati di determinabilità", "Seven determinability states")}><thead><tr><th>{text(language, "Stato", "State")}</th><th>{text(language, "Precondizione", "Precondition")}</th><th>{text(language, "Output ammesso", "Allowed output")}</th><th>{text(language, "Singolo n", "Single n")}</th></tr></thead><tbody>{STATE_COPY.map((item) => <tr key={item.state} className={item.state === determinability ? "active" : ""} aria-current={item.state === determinability ? "true" : undefined}><td><span className="state-marker" /> <code>{item.state}</code>{item.state === determinability && <small>{text(language, "Attivo", "Active")}</small>}</td><td>{language === "it" ? item.conditionIt : item.conditionEn}</td><td>{language === "it" ? item.outputIt : item.outputEn}</td><td>{nCopy(item.singleN)}</td></tr>)}</tbody></table></div>
+                <div className="d0-subheading"><div><h3 id="determinability-heading">{text(language, "Si possono ricavare unità sperimentale e n?", "Can the experimental unit and n be worked out?")}</h3></div><span className="d0-derived-label">{text(language, "Calcolato da N-Truth · non modificabile", "Computed by N-Truth · read only")}</span></div>
+                <div className="d0-table-wrap"><table className="d0-state-table" aria-label={text(language, "Sette stati di determinabilità", "Seven determinability states")}><thead><tr><th>{text(language, "Stato", "State")}</th><th>{text(language, "Quando succede", "When it happens")}</th><th>{text(language, "Cosa ottieni", "What you get")}</th><th>{text(language, "Un solo n?", "A single n?")}</th></tr></thead><tbody>{STATE_COPY.map((item) => <tr key={item.state} className={item.state === determinability ? "active" : ""} aria-current={item.state === determinability ? "true" : undefined}><td><span className="state-marker" /> {TYPED_STATE_LABEL[item.state] ? text(language, TYPED_STATE_LABEL[item.state].it, TYPED_STATE_LABEL[item.state].en) : null} <code>{item.state}</code>{item.state === determinability && <small>{text(language, "Stato attuale", "Current state")}</small>}</td><td>{language === "it" ? item.conditionIt : item.conditionEn}</td><td>{language === "it" ? item.outputIt : item.outputEn}</td><td>{nCopy(item.singleN)}</td></tr>)}</tbody></table></div>
               </section>
 
               <section className="d0-result-section" aria-labelledby="lifecycle-heading">
-                <div className="d0-subheading"><div><span className="eyebrow">client preview · scope-aware counts</span><h3 id="lifecycle-heading">{text(language, "Conteggi del lifecycle", "Lifecycle counts")}</h3></div><span className="d0-derived-label">EXACT ≠ NOT_REPORTED</span></div>
-                <div className="d0-scope-band"><span><strong>unit_type</strong> {draft.allocationLevel}</span><span><strong>factor</strong> {factorId(draft.factorName)}</span><span><strong>contrast</strong> {draft.levelA} vs {draft.levelB}</span><span><strong>endpoint</strong> {draft.endpointId}</span><span><strong>timepoint</strong> {rows[0]?.timepoint || "UNKNOWN"}</span></div>
-                <div className="d0-table-wrap"><table className="d0-count-table" aria-label={text(language, "Conteggi lifecycle scope-aware", "Scope-aware lifecycle counts")}><thead><tr><th>{text(language, "Fase", "Phase")}</th><th>{text(language, "Livello", "Level")}</th><th>{text(language, "Valore", "Value")}</th><th>{text(language, "Quantificatore", "Quantifier")}</th><th>{text(language, "Fonte", "Source")}</th></tr></thead><tbody>{counts.map((count) => <tr key={`${count.phase}-${count.group}`}><td><code>{count.phase}</code></td><td>{count.group}</td><td>{count.value ?? "—"}</td><td><span className={`quantifier quantifier-${count.quantifier.toLocaleLowerCase()}`}>{count.quantifier}</span></td><td><button className="link-button" onClick={() => setSelectedEvidenceId(count.evidenceId)}>{count.sourceCell}</button></td></tr>)}</tbody></table></div>
-                <p className="muted">{text(language, "Le fasi successive restano NOT_REPORTED finché non esiste un event ledger auditabile; lo stato corrente della riga non viene reinterpretato come storia cumulativa.", "Later phases remain NOT_REPORTED until an auditable event ledger exists; a row's current state is not reinterpreted as cumulative history.")}</p>
-                <div className="d0-effective-n"><strong>effective_n</strong><span>NOT_CALCULATED</span><small>{text(language, "Diagnostica statistica separata: non sostituisce independent_n.", "Separate statistical diagnostic: it does not replace independent_n.")}</small></div>
+                <div className="d0-subheading"><div><h3 id="lifecycle-heading">{text(language, "Conteggi per fase", "Counts by phase")}</h3></div><span className="d0-derived-label">{text(language, "«Non riportato» non vuol dire zero", "“Not reported” does not mean zero")}</span></div>
+                <div className="d0-scope-band"><span><strong>{text(language, "Unità", "Unit")}</strong> {text(language, LEVEL_LABEL[draft.allocationLevel]?.it ?? draft.allocationLevel, LEVEL_LABEL[draft.allocationLevel]?.en ?? draft.allocationLevel)}</span><span><strong>{text(language, "Fattore", "Factor")}</strong> {factorId(draft.factorName)}</span><span><strong>{text(language, "Confronto", "Comparison")}</strong> {draft.levelA} vs {draft.levelB}</span><span><strong>Endpoint</strong> {draft.endpointId}</span><span><strong>Timepoint</strong> {rows[0]?.timepoint || text(language, "non noto", "unknown")}</span></div>
+                <div className="d0-table-wrap"><table className="d0-count-table" aria-label={text(language, "Conteggi per fase", "Counts by phase")}><thead><tr><th>{text(language, "Fase", "Phase")}</th><th>{text(language, "Livello", "Level")}</th><th>{text(language, "Valore", "Value")}</th><th>{text(language, "Precisione", "Precision")}</th><th>{text(language, "Fonte", "Source")}</th></tr></thead><tbody>{counts.map((count) => <tr key={`${count.phase}-${count.group}`}><td>{PHASE_LABEL[count.phase] ? text(language, PHASE_LABEL[count.phase].it, PHASE_LABEL[count.phase].en) : null} <code>{count.phase}</code></td><td>{count.group}</td><td>{count.value ?? "—"}</td><td>{TYPED_STATE_LABEL[count.quantifier] ? <span className="plain-typed-label">{text(language, TYPED_STATE_LABEL[count.quantifier].it, TYPED_STATE_LABEL[count.quantifier].en)}</span> : null} <span className={`quantifier quantifier-${count.quantifier.toLocaleLowerCase()}`}>{count.quantifier}</span></td><td><button className="link-button" onClick={() => setSelectedEvidenceId(count.evidenceId)}>{count.sourceCell}</button></td></tr>)}</tbody></table></div>
+                <p className="muted">{text(language, "Le fasi successive restano NOT_REPORTED («non riportato») finché non registri gli eventi passo per passo: lo stato attuale di una riga non viene letto come la sua storia completa.", "Later phases remain NOT_REPORTED until you record events step by step: a row's current status is not read as its full history.")}</p>
+                <div className="d0-effective-n"><strong>{text(language, "n effettivo", "Effective n")} <TechToken>effective_n</TechToken></strong><span>{text(language, "Non calcolato", "Not calculated")} <TechToken>NOT_CALCULATED</TechToken></span><small>{text(language, "È una stima statistica separata: non sostituisce il numero di unità indipendenti (independent_n).", "A separate statistical estimate: it does not replace the number of independent units (independent_n).")}</small></div>
               </section>
 
               <PseudoreplicationRiskCard rows={rows} draft={draft} language={language} />
 
               <div className="d0-proof-grid">
                 <section className="d0-result-section" aria-labelledby="proof-heading">
-                  <div className="d0-subheading"><div><span className="eyebrow">{`client preview · ${D0_RULESET_ID}@${D0_RULESET_VERSION}`}</span><h3 id="proof-heading">{`Proof trace · ${D0_PREVIEW_RULE}`}</h3></div><span className={`rule-outcome outcome-${previewDeterminability === "DETERMINATE" ? "fired" : "abstained"}`}>{previewDeterminability === "DETERMINATE" ? "FIRED" : "ABSTAINED"}</span></div>
-                  <p className="d0-proof-warning">{text(language, "Rappresentazione client di supporto; l'esito canonico è quello restituito dalla API e non costituisce validazione scientifica o annotazione gold.", "Supporting client representation; the canonical result is returned by the API and is not scientific validation or a gold annotation.")}</p>
-                  <div className="d0-premise-list">{proofPremises.map((premise) => <button key={premise.id} className={`d0-premise premise-${premise.status}`} onClick={() => setSelectedEvidenceId(premise.evidenceId)}><span>{premise.status === "satisfied" ? <Check size={14} /> : <AlertTriangle size={14} />}</span><span><code>{premise.expression}</code><small>{premise.label}</small></span><Link2 size={14} /></button>)}</div>
-                  <div className="d0-conclusion"><span>{text(language, "Conclusione candidata della preview", "Candidate preview conclusion")}</span><strong>{previewDeterminability === "DETERMINATE" ? `${text(language, "EU candidata", "Candidate EU")}: ${draft.allocationLevel}; independent_n(${draft.levelA}) = ${countUniqueAllocationUnits(rows, draft.levelA, draft.allocationLevel)}; independent_n(${draft.levelB}) = ${countUniqueAllocationUnits(rows, draft.levelB, draft.allocationLevel)}` : text(language, "EU e n non emessi senza tutte le precondizioni.", "EU and n are withheld until every precondition is met.")}</strong><small>{text(language, "Valore non autorevole; l'indipendenza riguarda l'assegnazione del fattore e non prova indipendenza delle fonti biologiche.", "Non-authoritative value; independence concerns factor assignment and does not prove biological-source independence.")}</small></div>
+                  <div className="d0-subheading"><div><h3 id="proof-heading">{text(language, "Come si arriva al risultato", "How the result is reached")}</h3><TechToken>{`${D0_PREVIEW_RULE} · ${D0_RULESET_ID}@${D0_RULESET_VERSION}`}</TechToken></div><span className={`rule-outcome outcome-${previewDeterminability === "DETERMINATE" ? "fired" : "abstained"}`}><PlainTyped language={language} token={previewDeterminability === "DETERMINATE" ? "FIRED" : "ABSTAINED"} /></span></div>
+                  <p className="d0-proof-warning">{text(language, "Spiegazione di supporto: il risultato che conta è quello del motore locale, e nemmeno quello è una validazione scientifica.", "Supporting explanation: the result that counts is the local engine's, and even that is not scientific validation.")}</p>
+                  <div className="d0-premise-list">{proofPremises.map((premise) => <button key={premise.id} className={`d0-premise premise-${premise.status}`} onClick={() => setSelectedEvidenceId(premise.evidenceId)}><span>{premise.status === "satisfied" ? <Check size={14} /> : <AlertTriangle size={14} />}</span><span><strong className="d0-premise-label">{premise.label}</strong><code>{premise.expression}</code></span><Link2 size={14} /></button>)}</div>
+                  <div className="d0-conclusion"><span>{text(language, "Conclusione provvisoria", "Provisional conclusion")}</span><strong>{previewDeterminability === "DETERMINATE" ? `${text(language, "Unità sperimentale candidata", "Candidate experimental unit")}: ${text(language, LEVEL_LABEL[draft.allocationLevel]?.it ?? draft.allocationLevel, LEVEL_LABEL[draft.allocationLevel]?.en ?? draft.allocationLevel)} · ${text(language, "n indipendenti", "independent n")}: ${draft.levelA} ${countUniqueAllocationUnits(rows, draft.levelA, draft.allocationLevel)}, ${draft.levelB} ${countUniqueAllocationUnits(rows, draft.levelB, draft.allocationLevel)}` : text(language, "Unità sperimentale e n non vengono indicati finché manca una condizione.", "The experimental unit and n are not given while a condition is missing.")}</strong>{previewDeterminability === "DETERMINATE" && <TechToken>{`EU = ${draft.allocationLevel}; independent_n(${draft.levelA}) = ${countUniqueAllocationUnits(rows, draft.levelA, draft.allocationLevel)}; independent_n(${draft.levelB}) = ${countUniqueAllocationUnits(rows, draft.levelB, draft.allocationLevel)}`}</TechToken>}<small>{text(language, "Valore provvisorio. L’indipendenza qui riguarda come hai assegnato il trattamento: non dimostra che le fonti biologiche siano indipendenti.", "Provisional value. Independence here concerns how you assigned the treatment: it does not show that the biological sources are independent.")}</small></div>
                 </section>
 
                 <section className="d0-result-section d0-evidence-view" aria-labelledby="d0-evidence-heading">
-                  <div className="d0-subheading"><div><span className="eyebrow">synchronized source</span><h3 id="d0-evidence-heading">Evidence View</h3></div><FileText size={18} /></div>
+                  <div className="d0-subheading"><div><h3 id="d0-evidence-heading">{text(language, "Da dove viene il dato", "Where the value comes from")}</h3></div><FileText size={18} /></div>
                   <div className="source-locator"><Link2 size={14} /> {selectedEvidence.locator}</div>
                   <blockquote>{selectedEvidence.text}</blockquote>
                   <div className="d0-evidence-meta"><span>{selectedEvidence.evidenceType}</span><span>{selectedEvidence.origin}</span></div>
-                  <div className="d0-evidence-index" aria-label={text(language, "Indice evidenze D0", "D0 evidence index")}>{evidence.map((item) => <button key={item.id} className={item.id === selectedEvidence.id ? "active" : ""} onClick={() => setSelectedEvidenceId(item.id)}>{item.title}</button>)}</div>
+                  <div className="d0-evidence-index" aria-label={text(language, "Indice delle fonti", "Source index")}>{evidence.map((item) => <button key={item.id} className={item.id === selectedEvidence.id ? "active" : ""} onClick={() => setSelectedEvidenceId(item.id)}>{item.title}</button>)}</div>
                 </section>
               </div>
 
               <section className="d0-result-section d0-methods" aria-labelledby="methods-d0-heading">
-                <div className="d0-subheading"><div><span className="eyebrow">generated draft</span><h3 id="methods-d0-heading">Design &amp; Methods statement</h3></div><Table2 size={18} /></div>
-                <blockquote>{text(language, `Nel blocco D0 il fattore ${draft.factorName} comprende i livelli ${draft.levelA} e ${draft.levelB}. Il fattore è allocato a livello ${draft.allocationLevel} mediante: ${draft.independenceMechanism || "meccanismo non riportato"}. L'endpoint primario ${draft.endpointId} (${draft.endpointName}) è misurato sui pozzetti. Il target inferenziale dichiarato è: ${draft.inferenceTarget}.`, `In the D0 block, factor ${draft.factorName} includes levels ${draft.levelA} and ${draft.levelB}. The factor is allocated at ${draft.allocationLevel} level through: ${draft.independenceMechanism || "mechanism not reported"}. Primary endpoint ${draft.endpointId} (${draft.endpointName}) is measured on wells. The declared inference target is: ${draft.inferenceTarget}.`)}</blockquote>
-                <small>{text(language, "Bozza iniziale da verificare e riconciliare con l'esecuzione wet-lab; non è un testo certificato.", "Initial draft to verify and reconcile with wet-lab execution; this is not certified text.")}</small>
+                <div className="d0-subheading"><div><h3 id="methods-d0-heading">{text(language, "Bozza del testo per i Metodi", "Draft text for the Methods section")}</h3></div><Table2 size={18} /></div>
+                <blockquote>{text(language, `Nell’esperimento il fattore ${draft.factorName} ha due livelli: ${draft.levelA} e ${draft.levelB}. Il fattore è assegnato a livello di ${(LEVEL_LABEL[draft.allocationLevel]?.it ?? draft.allocationLevel).toLocaleLowerCase()} mediante: ${draft.independenceMechanism || "meccanismo non riportato"}. L'endpoint primario ${draft.endpointId} (${draft.endpointName}) è misurato sui pozzetti. Le conclusioni riguardano: ${draft.inferenceTarget}.`, `In the experiment, factor ${draft.factorName} has two levels: ${draft.levelA} and ${draft.levelB}. The factor is assigned at ${(LEVEL_LABEL[draft.allocationLevel]?.en ?? draft.allocationLevel).toLocaleLowerCase()} level through: ${draft.independenceMechanism || "mechanism not reported"}. Primary endpoint ${draft.endpointId} (${draft.endpointName}) is measured on wells. The conclusions concern: ${draft.inferenceTarget}.`)}</blockquote>
+                <small>{text(language, "Bozza iniziale da controllare e allineare con quanto fatto davvero in laboratorio; non è un testo certificato.", "Initial draft to check and align with what was actually done in the lab; this is not certified text.")}</small>
               </section>
               </div>
             </div>
@@ -992,20 +1040,28 @@ export function ProspectiveD0Workspace({
           </div>
         </div>
 
-        <aside className="d0-profile-summary" aria-label="Core Profile summary">
-          <div><span className="eyebrow">live Core Profile</span><h2>{text(language, "Riepilogo strutturale", "Structural summary")}</h2></div>
+        <aside className="d0-profile-summary" aria-label={text(language, "Riepilogo del disegno", "Design summary")}>
+          <div><h2>{text(language, "Riepilogo del disegno", "Design summary")}</h2></div>
           <dl>
-            <div><dt>experiment_block_id</dt><dd>{experimentBlockId}</dd></div>
-            <div><dt>factor</dt><dd>{draft.factorName || "NOT_REPORTED"}</dd></div>
-            <div><dt>primary_contrast</dt><dd>{draft.levelA || "?"} vs {draft.levelB || "?"}</dd></div>
-            <div><dt>allocation_level</dt><dd>{draft.allocationLevel}</dd></div>
-            <div><dt>independently_assigned</dt><dd>{draft.independentlyAssigned}</dd></div>
-            <div><dt>endpoint</dt><dd>{draft.endpointId || "NOT_REPORTED"}</dd></div>
-            <div><dt>samples</dt><dd>{rows.length}</dd></div>
-            <div><dt>determinability</dt><dd><span className="d0-state-pill">{determinability}</span></dd></div>
-            <div><dt>result_authority</dt><dd>{compileResult ? "canonical_api" : "client_preview"}</dd></div>
+            <div><dt>{text(language, "Fattore", "Factor")}</dt><dd>{draft.factorName || text(language, "Non riportato", "Not reported")}</dd></div>
+            <div><dt>{text(language, "Confronto", "Comparison")}</dt><dd>{draft.levelA || "?"} vs {draft.levelB || "?"}</dd></div>
+            <div><dt>{text(language, "Unità a cui assegni il trattamento", "Unit you assign the treatment to")}</dt><dd>{text(language, LEVEL_LABEL[draft.allocationLevel]?.it ?? draft.allocationLevel, LEVEL_LABEL[draft.allocationLevel]?.en ?? draft.allocationLevel)}</dd></div>
+            <div><dt>{text(language, "Assegnazione indipendente", "Independent assignment")}</dt><dd>{text(language, LEVEL_LABEL[draft.independentlyAssigned]?.it ?? draft.independentlyAssigned, LEVEL_LABEL[draft.independentlyAssigned]?.en ?? draft.independentlyAssigned)}</dd></div>
+            <div><dt>Endpoint</dt><dd>{draft.endpointId || text(language, "Non riportato", "Not reported")}</dd></div>
+            <div><dt>{text(language, "Campioni", "Samples")}</dt><dd>{rows.length}</dd></div>
+            <div><dt>{text(language, "Unità e n ricavabili?", "Unit and n workable?")}</dt><dd>{TYPED_STATE_LABEL[determinability] ? text(language, TYPED_STATE_LABEL[determinability].it, TYPED_STATE_LABEL[determinability].en) : null} <span className="d0-state-pill">{determinability}</span></dd></div>
+            <div><dt>{text(language, "Da dove viene", "Comes from")}</dt><dd>{compileResult ? text(language, "Motore locale", "Local engine") : text(language, "Anteprima", "Preview")}</dd></div>
           </dl>
-          <div className="d0-summary-note"><AlertTriangle size={16} /><p>{text(language, "Gli ID aiutano la provenance ma non provano indipendenza. AUTHOR_ASSERTION da sola non promuove a DETERMINATE.", "IDs support provenance but do not prove independence. AUTHOR_ASSERTION alone cannot promote the state to DETERMINATE.")}</p></div>
+          <TechnicalDetails language={language}>
+            <dl>
+              <div><dt>experiment_block_id</dt><dd>{experimentBlockId}</dd></div>
+              <div><dt>profile</dt><dd>Core Profile v0.1-D · prospective-first</dd></div>
+              <div><dt>ruleset</dt><dd>{`${D0_RULESET_ID}@${D0_RULESET_VERSION}`}</dd></div>
+              <div><dt>result_authority</dt><dd>{compileResult ? "canonical_api" : "client_preview"}</dd></div>
+              <div><dt>independently_assigned</dt><dd>{draft.independentlyAssigned}</dd></div>
+            </dl>
+          </TechnicalDetails>
+          <div className="d0-summary-note"><AlertTriangle size={16} /><p>{text(language, "Codici diversi aiutano a rintracciare i campioni ma non dimostrano l’indipendenza. Una dichiarazione degli autori, da sola, non basta a ricavare unità sperimentale e n.", "Different IDs help trace samples but do not show independence. An authors' statement alone is not enough to work out the experimental unit and n.")} <TechToken>AUTHOR_ASSERTION ↛ DETERMINATE</TechToken></p></div>
         </aside>
       </div>
     </section>

@@ -39,13 +39,13 @@ function analysisErrorFetch(detail: Record<string, unknown>) {
 async function submitImport(): Promise<void> {
   fireEvent.click(screen.getByRole("button", { name: "Importa fonti" }));
   fireEvent.click(
-    await screen.findByRole("radio", { name: "Flusso storico v7 deprecato" }),
+    await screen.findByRole("radio", { name: "Analizza file esistenti con il vecchio metodo (in dismissione)" }),
   );
-  await screen.findByRole("button", { name: "Avvia analisi v7 deprecata" });
+  await screen.findByRole("button", { name: "Avvia l’analisi con il vecchio metodo" });
   fireEvent.change(screen.getByPlaceholderText("/percorso/locale/metodi-e-sample-sheet"), {
     target: { value: "/tmp/methods.md" },
   });
-  fireEvent.click(screen.getByRole("button", { name: "Avvia analisi v7 deprecata" }));
+  fireEvent.click(screen.getByRole("button", { name: "Avvia l’analisi con il vecchio metodo" }));
 }
 
 describe("PRD v8 desktop scientific boundary", () => {
@@ -94,13 +94,14 @@ describe("PRD v8 desktop scientific boundary", () => {
     fireEvent.click(screen.getByRole("button", { name: "Esperimenti" }));
     expect(screen.getByTestId("handoff-pin")).toBeVisible();
     expect(screen.getByTestId("handoff-pin")).toHaveTextContent("HANDOFF_ONLY");
-    expect(screen.getByTestId("l2-boundary")).toHaveTextContent("La determinabilità non è approvazione del disegno.");
+    expect(screen.getByTestId("handoff-pin")).toHaveTextContent("N-Truth non consiglia test statistici");
+    expect(screen.getByTestId("l2-boundary")).toHaveTextContent("non equivale ad approvare il disegno");
     expect(screen.getByText("Struttura completa")).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole("tab", { name: "Alternative e domande" }));
     const determinability = screen.getByTestId("axis-determinability");
     expect(within(determinability).getByText("INSUFFICIENT_INFORMATION")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "Methods e handoff" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Metodi e statistico" }));
     const panel = screen.getByRole("tabpanel");
     const adequacy = within(panel).getByTestId("axis-design-adequacy");
     expect(within(adequacy).getByText("NOT_ASSESSED")).toBeInTheDocument();
@@ -122,9 +123,9 @@ describe("PRD v8 desktop scientific boundary", () => {
     fireEvent.change(screen.getByPlaceholderText(/Perché questo è il target corretto/), {
       target: { value: "Domanda e popolazione sono state confermate dal ricercatore." },
     });
-    fireEvent.click(screen.getByRole("button", { name: /Conferma target ed estimand/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Conferma a chi si applica e l’effetto da stimare/ }));
 
-    fireEvent.click(screen.getByRole("tab", { name: "Methods e handoff" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Metodi e statistico" }));
     const adequacy = screen.getByTestId("axis-design-adequacy");
     expect(within(adequacy).getByText("NOT_ASSESSED")).toBeInTheDocument();
     expect(within(adequacy).getByText(/non autorizza una valutazione di adequacy/)).toBeInTheDocument();
