@@ -95,7 +95,7 @@ def make_project(tmp_path: Path) -> ProjectFactory:
         source = tmp_path / f"src-{name}"
         source.mkdir(parents=True, exist_ok=True)
         for filename, content in files.items():
-            (source / filename).write_text(content, encoding="utf-8")
+            (source / filename).write_text(content, encoding="utf-8", newline="\n")
         project = Project.create(
             tmp_path / f"prj-{name}",
             name=project_name or name,
