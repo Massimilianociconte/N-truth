@@ -15,6 +15,14 @@ import pytest
 import ntruth.training.mlx_runtime as runtime
 from ntruth.training.mlx_dataset import create_runtime_smoke_dataset
 
+pytestmark = pytest.mark.skipif(
+    sys.platform == "win32",
+    reason=(
+        "Il runtime MLX passa i dati per descrittori anonimi e directory sigillate (solo "
+        "POSIX); MLX gira solo su macOS."
+    ),
+)
+
 FD_ENV = "NTRUTH_MLX_JSONL_FDS"
 FD_SENTINEL = "ntruth://mlx/inherited-jsonl-fds/v1"
 FD_ENTRYPOINT = "ntruth.training.mlx_fd_entrypoint"

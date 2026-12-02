@@ -1,0 +1,59 @@
+{
+  "schema_version": "ntruth-training-arm/1.0.0",
+  "arm": "A2_QLORA_SFT",
+  "base_profile": "models/configs/minicpm5-2b-mlx-qlora.json",
+  "execution": "ntruth-ml train --profile <questo arm materializzato> (gate Reality Gate v8 obbligatorio)",
+  "model": {
+    "repository": "openbmb/MiniCPM5-2B-MLX",
+    "revision": "8a9ad7539ac86281d0ac2b017ba04a5de53fe9a3",
+    "weight_sha256": "c207798696a4a454e7ac211b25227625466c693335941cee8904fb922f295cc1",
+    "precision": "4-bit (quantizzazione del vendor) + adapter LoRA in fp16/bf16",
+    "chat_template": "minicpm5_chatml_no_think (enable_thinking=false)"
+  },
+  "overrides_vs_base_profile": {
+    "learning_rate": 0.0001,
+    "num_layers": 16,
+    "lora_parameters": {
+      "rank": 16,
+      "scale": 2.0,
+      "dropout": 0.05
+    },
+    "lora_scale_note": "In MLX scale moltiplica direttamente BA (= alpha/rank di PEFT): 2.0 equivale ad alpha 32 con rank 16, come le config CUDA/TRL. Il profilo base usa scale 32 con lr 1e-5 (passo effettivo equivalente); scale 32 con lr 1e-4 sarebbe 10 volte piu aggressivo.",
+    "max_sequence_length": 2048,
+    "batch_size": 1,
+    "gradient_accumulation_steps": 16,
+    "mask_prompt": true,
+    "gradient_checkpointing": true,
+    "optimizer": "adamw",
+    "weight_decay": 0.0,
+    "lr_schedule": {
+      "name": "cosine_decay",
+      "warmup_fraction": 0.03
+    },
+    "grad_clip_norm": 1.0,
+    "seeds": [
+      13,
+      37,
+      101
+    ],
+    "selection_metric": "dev core quality (non la loss)"
+  },
+  "why": "Il profilo base usa lr 1e-5, basso per LoRA: il pilot confronta 5e-5, 1e-4, 2e-4. num_layers 8 vs 16 vs tutti i 42 e parte della ricerca.",
+  "memory_estimate_gib": {
+    "weights": 1.4,
+    "adapter_and_optimizer": 0.4,
+    "activations_seq2048_ckpt": "3-6",
+    "total": "6-9",
+    "measured_smoke_peak": 3.36
+  },
+  "status": "PREPARED_SMOKE_VERIFIED",
+  "smoke_2026_09_27": {
+    "iters": 40,
+    "batch_size": 1,
+    "rank": 8,
+    "layers": 16,
+    "peak_memory_gb": 3.36,
+    "tokens_per_second": "240-690",
+    "note": "solo verifica ingegneristica su P0-alpha; parametri LoRA predefiniti di mlx-lm"
+  }
+}

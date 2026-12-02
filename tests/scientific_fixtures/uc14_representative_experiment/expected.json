@@ -1,0 +1,26 @@
+{
+  "id": "UC14",
+  "description": "Esperimento rappresentativo: n = pozzetti di un solo esperimento.",
+  "factor": "treatment",
+  "expect": {
+    "allocation_unit_candidate": null,
+    "experimental_unit": null,
+    "observational_unit": "Cell",
+    "analytical_unit": "Well",
+    "n_declared": 3,
+    "n_observational": null,
+    "n_independent": null,
+    "inferability": "requires_confirmation",
+    "risk": "likely_pseudoreplication",
+    "alerts_include": [
+      "GEN-010",
+      "GEN-012"
+    ],
+    "alerts_exclude": [
+      "GEN-011"
+    ],
+    "abstained": true,
+    "unresolved_conflicts": 0
+  },
+  "prd_reference": "Revisione esperta pseudoreplicazione 2026-09-24 (Lazic 2010, 2016; Lazic et al. 2018)"
+}

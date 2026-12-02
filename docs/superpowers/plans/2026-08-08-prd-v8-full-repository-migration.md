@@ -15,7 +15,7 @@ patch derived claims. Report resolution aggregates claims only under an explicit
 ambiguous PRD mappings fail closed.
 
 **Base/worktree:** `fe089eff42c16e3fa55606be340c85df57c5442b` at
-`/Users/massimilianociconte/Documents/N-truth/.worktrees/prd-v8-full-20260808` on
+`/Users/massimilianociconte/Documents/Progetti/N-truth/.worktrees/prd-v8-full-20260808` on
 `codex/prd-v8-full-migration-20260808`.
 
 ## Dependency order

@@ -21,6 +21,9 @@ from ntruth.application import (
     execute_analysis,
     execute_analysis_v7_adapter,
 )
+from ntruth.cli.forensics_tools import register as register_forensics_cli
+from ntruth.cli.in_vivo_tools import register as register_in_vivo_cli
+from ntruth.cli.power_tools import register as register_power_cli
 from ntruth.governance import GovernanceDenied, PrivacyBlocked
 from ntruth.ingest.project import Project
 from ntruth.ingest.safety import SafetyError
@@ -55,10 +58,12 @@ power_app = typer.Typer(
     add_completion=False,
     help="Piano a priori di EU indipendenti (candidate-only, HANDOFF_ONLY).",
 )
+register_power_cli(power_app)
 app.add_typer(rules_app, name="rules")
 app.add_typer(sample_sheet_app, name="sample-sheet")
 app.add_typer(power_app, name="power")
 app.add_typer(quick_design_app, name="quick-design")
+register_in_vivo_cli(app)
 
 _SEVERITY_MARK = {
     Severity.CRITICAL: "CRITICO",
@@ -535,6 +540,7 @@ def quick_design_run_v8(
         )
         + "\n",
         encoding="utf-8",
+        newline="\n",
     )
     report_json = write_report_bundle_json(result.report_bundle, out / "report-v8.json")
     report_yaml = write_report_bundle_yaml(result.report_bundle, out / "report-v8.yaml")
@@ -548,7 +554,7 @@ def quick_design_run_v8(
     artifact_paths: list[Path] = []
     for artifact in result.artifacts:
         artifact_path = out / artifact_names[artifact.kind.value]
-        artifact_path.write_text(artifact.content, encoding="utf-8")
+        artifact_path.write_text(artifact.content, encoding="utf-8", newline="\n")
         artifact_paths.append(artifact_path)
     artifact_manifest = out / "quick-design-artifacts-v8.json"
     artifact_manifest.write_text(
@@ -560,6 +566,7 @@ def quick_design_run_v8(
         )
         + "\n",
         encoding="utf-8",
+        newline="\n",
     )
     typer.echo("PRD_V8 Quick Design completed through the verified deterministic pipeline.")
     typer.echo(f"Strategy module: {result.report_bundle.strategy_module_status.value}")
@@ -662,7 +669,7 @@ def quick_design_run_v7(
     typer.echo(result.id_convention)
     rendered = json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
     if output is not None:
-        output.write_text(rendered, encoding="utf-8")
+        output.write_text(rendered, encoding="utf-8", newline="\n")
         typer.echo(f"Export scritto: {output}")
     else:
         typer.echo(rendered)
@@ -831,11 +838,13 @@ def power_plan(
         json.dumps(plan.model_dump(mode="json"), ensure_ascii=False, indent=2, sort_keys=True)
         + "\n",
         encoding="utf-8",
+        newline="\n",
     )
     typer.echo(
         f"EU indipendenti richieste: {plan.required_total_eu} totale "
         f"({', '.join(str(item) for item in plan.required_per_group)} per gruppo)"
     )
+    typer.echo(f"Da arruolare con dropout: {plan.required_total_with_dropout}")
     typer.echo(
         f"Potenza raggiunta: {plan.achieved_power:.4f} "
         f"(target {plan.target_power:g}, metodo {plan.method.value})"
@@ -895,6 +904,64 @@ def power_false_positive(
         typer.echo(f"  - {caveat}")
 
 
+@power_app.command("subsampling")
+def power_subsampling(
+    effect_size_d: float = typer.Option(..., "--d", help="Effetto standardizzato (SD totale)."),
+    icc: float = typer.Option(..., "--icc", help="Quota di varianza tra unita."),
+    alpha: float = typer.Option(0.05, "--alpha"),
+    target_power: float = typer.Option(0.8, "--power"),
+    cost_per_unit: float | None = typer.Option(None, "--cost-unit"),
+    cost_per_observation: float | None = typer.Option(None, "--cost-obs"),
+) -> None:
+    """Quante unita e quante osservazioni per unita servono per la potenza voluta.
+
+    Le osservazioni aggiuntive non sostituiscono le unita: il pavimento indica le
+    unita per gruppo sotto cui non si scende con nessun numero di cellule/campi.
+    """
+
+    from ntruth.power.calculator import PowerComputationError
+    from ntruth.power.schema import SubsamplingInput
+    from ntruth.power.subsampling import subsampling_plan
+
+    try:
+        result = subsampling_plan(
+            SubsamplingInput(
+                effect_size_d=effect_size_d,
+                icc=icc,
+                alpha=alpha,
+                target_power=target_power,
+                cost_per_unit=cost_per_unit,
+                cost_per_observation=cost_per_observation,
+            )
+        )
+    except (ValidationError, PowerComputationError) as exc:
+        typer.secho(f"Piano non emesso: {exc}", fg=typer.colors.RED, err=True)
+        raise typer.Exit(code=2) from exc
+
+    typer.echo(
+        f"d = {effect_size_d:g}, ICC = {icc:g}, alpha = {alpha:g}, potenza = {target_power:g}"
+    )
+    typer.echo("  oss/unita  unita/gruppo  osservazioni  costo")
+    for row in result.rows:
+        cost = f"{row.total_cost:g}" if row.total_cost is not None else "-"
+        marker = "  <- costo minimo" if row.obs_per_unit == result.cheapest_obs_per_unit else ""
+        typer.echo(
+            f"  {row.obs_per_unit:>9}  {row.units_per_group:>12}  {row.total_observations:>12}  "
+            f"{cost}{marker}"
+        )
+    if result.units_floor_per_group is not None:
+        typer.echo(
+            f"Pavimento: almeno {result.units_floor_per_group} unita per gruppo con qualunque "
+            "numero di osservazioni per unita."
+        )
+    if result.cost_optimal_obs_per_unit is not None:
+        typer.echo(
+            f"Minimo analitico del costo: ~{result.cost_optimal_obs_per_unit:.1f} oss/unita."
+        )
+    for caveat in result.caveats:
+        typer.echo(f"  - {caveat}")
+
+
 @power_app.command("plan-sim")
 def power_plan_sim(
     submission: Path = typer.Argument(..., help="SimulatedPowerRequest JSON locale."),
@@ -935,17 +1002,23 @@ def power_plan_sim(
         json.dumps(plan.model_dump(mode="json"), ensure_ascii=False, indent=2, sort_keys=True)
         + "\n",
         encoding="utf-8",
+        newline="\n",
     )
     typer.echo(
         f"EU indipendenti richieste: {plan.required_total_eu} totale "
         f"({', '.join(str(item) for item in plan.required_per_group)} per gruppo)"
     )
+    typer.echo(f"Da arruolare con dropout: {plan.required_total_with_dropout}")
     typer.echo(
         f"Potenza simulata: {plan.achieved_power:.4f} ±{plan.simulation_mcse or 0:.4f} "
         f"(N_sim={plan.simulation_n}, seed {plan.simulation_seed_root})"
     )
     typer.echo(f"Strategy: {plan.strategy} · validazione: {plan.scientific_validation_status}")
     typer.echo(str(plan_path))
+
+
+# check-stats: testo, didascalie, tabelle, coerenza dei descrittivi e ausilio ARRIVE.
+register_forensics_cli(app)
 
 
 @app.command()

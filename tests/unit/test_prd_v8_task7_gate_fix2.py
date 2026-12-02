@@ -21,6 +21,14 @@ from ntruth.reality_gate.v8 import (
 )
 from ntruth.training import mlx_runtime as runtime
 
+pytestmark = pytest.mark.skipif(
+    sys.platform == "win32",
+    reason=(
+        "Lo scanner di policy del repository e solo POSIX (O_NOFOLLOW, descrittori di "
+        "directory, inventario dei mount): su Windows fallisce chiuso con UNSAFE_PATH."
+    ),
+)
+
 
 def _canonical_pins() -> RealityGateTrainingPinTupleV8:
     identifiers = {

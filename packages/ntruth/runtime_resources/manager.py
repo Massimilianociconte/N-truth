@@ -5,7 +5,6 @@ from __future__ import annotations
 import os
 import platform
 import re
-import resource
 import subprocess
 import time
 from collections import OrderedDict
@@ -14,6 +13,11 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from threading import RLock
 from typing import Protocol
+
+try:  # modulo solo POSIX: su Windows il picco di memoria resta non misurato
+    import resource
+except ImportError:  # pragma: no cover - dipende dalla piattaforma
+    resource = None  # type: ignore[assignment]
 
 from ntruth.runtime_resources.schema import (
     BundleRuntimeMetrics,
@@ -151,6 +155,8 @@ class HostResourceProbe:
 
     @staticmethod
     def _peak_resident_ram_bytes() -> int | None:
+        if resource is None:  # pragma: no cover - Windows
+            return None
         try:
             value = int(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
         except (OSError, ValueError):

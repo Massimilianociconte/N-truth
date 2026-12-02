@@ -77,11 +77,11 @@ describe("CanonicalCorrectionForm", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Count quantifier"), {
+    fireEvent.change(screen.getByLabelText("Tipo di valore"), {
       target: { value: "EXACT" },
     });
 
-    expect(screen.getByLabelText("Count value")).toHaveValue(null);
+    expect(screen.getByLabelText("Valore")).toHaveValue(null);
     expect(screen.getByRole("alert")).toHaveTextContent("non presume zero");
     fireEvent.change(screen.getByPlaceholderText(/Cita la fonte/), {
       target: { value: "Conteggio verificato nella fonte primaria." },
@@ -89,7 +89,7 @@ describe("CanonicalCorrectionForm", () => {
     const apply = screen.getByRole("button", { name: /Applica e ricalcola/ });
     expect(apply).toBeDisabled();
 
-    fireEvent.change(screen.getByLabelText("Count value"), { target: { value: "0" } });
+    fireEvent.change(screen.getByLabelText("Valore"), { target: { value: "0" } });
     expect(apply).toBeEnabled();
   });
 
@@ -103,13 +103,15 @@ describe("CanonicalCorrectionForm", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Count quantifier"), {
+    fireEvent.change(screen.getByLabelText("Kind of value"), {
       target: { value: "RANGE" },
     });
 
-    expect(screen.getByLabelText("Count lower bound")).toHaveValue(null);
-    expect(screen.getByLabelText("Count upper bound")).toHaveValue(null);
+    expect(screen.getByLabelText("Minimum")).toHaveValue(null);
+    expect(screen.getByLabelText("Maximum")).toHaveValue(null);
     expect(screen.getByRole("alert")).toHaveTextContent("never assumes zero");
+    // ADR-0020: plain label first, typed value kept beside it.
+    expect(screen.getByRole("option", { name: "Range · RANGE" })).toBeInTheDocument();
   });
 
   it("records explicit reason codes when exclusion audit fields become unknown", () => {
@@ -123,10 +125,10 @@ describe("CanonicalCorrectionForm", () => {
       />,
     );
 
-    fireEvent.change(screen.getByLabelText("Exclusion phase"), {
+    fireEvent.change(screen.getByLabelText("Quando è avvenuta"), {
       target: { value: "unknown" },
     });
-    fireEvent.change(screen.getByLabelText("Exclusion prespecified"), {
+    fireEvent.change(screen.getByLabelText("Regola decisa prima dell’esperimento?"), {
       target: { value: "UNKNOWN" },
     });
     fireEvent.change(screen.getByPlaceholderText(/Cita la fonte/), {

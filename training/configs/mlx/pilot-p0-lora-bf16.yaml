@@ -1,0 +1,47 @@
+# Pilot ingegneristico E02 (LoRA bf16) su P0-alpha: memoria, throughput, stabilita, lr utile.
+#
+# Nessun valore scientifico: P0-alpha e sintetico (72 grafi di training) e il gate
+# HOLD_PENDING_REAL_ANCHOR vieta il training sostanziale. Serve a scegliere lr e
+# layer prima che arrivino dati reali.
+#
+# Esecuzione:
+#   uv run python -m mlx_lm lora -c training/configs/mlx/pilot-p0-lora-bf16.yaml
+#   uv run python training/scripts/run_probes.py --model models/local/minicpm5-2b-bf16 \
+#     --adapter local-data/pipeline/runs/pilot-p0-lora-bf16/adapter \
+#     --probes local-data/pipeline/evaluation/contrast_probes.jsonl \
+#     --out local-data/pipeline/runs/pilot-p0-lora-bf16/probes.json
+# Griglia del pilot: learning_rate {5e-5, 1e-4, 2e-4} x num_layers {16, -1}, un seed.
+#
+# 2 000 esempi a batch 4: 500 iterazioni per epoca; 1 000 iterazioni = 2 epoche.
+# In mlx-lm iters conta i micro-batch, lo scheduler avanza per aggiornamento
+# dell'ottimizzatore: 1 000 / 4 = 250 aggiornamenti (warmup e decay in aggiornamenti).
+# Smoke misurato: picco 7.2 GB a batch 1, circa 900 token/s.
+model: models/local/minicpm5-2b-bf16
+train: true
+data: local-data/pipeline/sft/shuffled
+adapter_path: local-data/pipeline/runs/pilot-p0-lora-bf16/adapter
+fine_tune_type: lora
+optimizer: adamw
+mask_prompt: true
+num_layers: 16
+batch_size: 4
+grad_accumulation_steps: 4
+iters: 1000
+learning_rate: 1.0e-4
+lr_schedule:
+  name: cosine_decay
+  warmup: 8
+  warmup_init: 1.0e-7
+  arguments: [1.0e-4, 250, 1.0e-5]
+lora_parameters:
+  rank: 16
+  # In MLX scale moltiplica direttamente BA (alpha/rank in PEFT): 2.0 = alpha 32 con rank 16.
+  scale: 2.0
+  dropout: 0.05
+max_seq_length: 2048
+grad_checkpoint: true
+steps_per_report: 20
+steps_per_eval: 100
+val_batches: -1
+save_every: 100
+seed: 13

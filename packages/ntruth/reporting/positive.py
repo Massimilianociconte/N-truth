@@ -25,6 +25,7 @@ from ntruth.schemas.experiment import (
     Inferability,
     UnitAssessment,
 )
+from ntruth.schemas.graph import NodeType, rank_of
 from ntruth.schemas.report import (
     BlockPositiveOutput,
     ChecklistStatus,
@@ -556,6 +557,7 @@ def _candidate_strategies(block: ExperimentBlock, *, language: str) -> tuple[str
             if language == "it"
             else "Verify that clustering declared in code matches the confirmed graph."
         )
+    strategies.extend(_design_specific_strategies(block, language=language))
     if any(assessment.n_independent is None for assessment in block.unit_assessments):
         strategies.append(
             "Risolvere le domande decisive prima di scegliere qualunque analisi inferenziale."
@@ -563,6 +565,119 @@ def _candidate_strategies(block: ExperimentBlock, *, language: str) -> tuple[str
             else "Resolve the decisive questions before choosing any inferential analysis."
         )
     return tuple(dict.fromkeys(strategies))
+
+
+#: Etichette leggibili per i livelli della gerarchia (italiano, inglese).
+_UNIT_LABELS: dict[NodeType, tuple[str, str]] = {
+    NodeType.COHORT: ("coorte", "cohort"),
+    NodeType.HUMAN_DONOR: ("donatore", "donor"),
+    NodeType.ANIMAL: ("animale", "animal"),
+    NodeType.DAM: ("madre", "dam"),
+    NodeType.LITTER: ("cucciolata", "litter"),
+    NodeType.CAGE: ("gabbia", "cage"),
+    NodeType.TISSUE: ("tessuto", "tissue"),
+    NodeType.PRIMARY_SAMPLE: ("campione primario", "primary sample"),
+    NodeType.PRIMARY_CULTURE: ("coltura primaria", "primary culture"),
+    NodeType.CELL_LINE: ("linea cellulare", "cell line"),
+    NodeType.CELL_CULTURE: ("coltura", "culture"),
+    NodeType.ORGANOID: ("organoide", "organoid"),
+    NodeType.EXPLANT: ("espianto", "explant"),
+    NodeType.ALIQUOT: ("aliquota", "aliquot"),
+    NodeType.POOL: ("pool", "pool"),
+    NodeType.PLATE: ("piastra", "plate"),
+    NodeType.WELL: ("pozzetto", "well"),
+    NodeType.SECTION_SLICE: ("sezione", "section"),
+    NodeType.FIELD: ("campo", "field"),
+    NodeType.ROI: ("ROI", "ROI"),
+    NodeType.CELL: ("cellula", "cell"),
+    NodeType.LIBRARY: ("libreria", "library"),
+    NodeType.RUN: ("corsa", "run"),
+    NodeType.IMAGE: ("immagine", "image"),
+    NodeType.OBJECT: ("oggetto", "object"),
+}
+
+
+def _unit_label(node_type: NodeType, *, italian: bool) -> str:
+    labels = _UNIT_LABELS.get(node_type)
+    if labels is None:
+        return str(node_type)
+    return labels[0] if italian else labels[1]
+
+
+def _design_specific_strategies(block: ExperimentBlock, *, language: str) -> list[str]:
+    """Strategie candidate derivate dai fatti del blocco, senza scegliere un test.
+
+    Valgono anche quando l'unita sperimentale non e determinata: il livello a
+    cui il fattore e applicato limita gia le repliche indipendenti (Lazic et al.
+    2018), e i processi estratti indicano il rimedio pertinente.
+    """
+
+    italian = language == "it"
+    strategies: list[str] = []
+    for factor in block.factors:
+        application = factor.application_level
+        application_rank = rank_of(application) if application is not None else None
+        if application is None or application_rank is None:
+            continue
+        finer = any(
+            assessment.scope.factor_id == factor.id
+            and assessment.analytical_unit is not None
+            and (rank_of(assessment.analytical_unit) or 0) > application_rank
+            for assessment in block.unit_assessments
+        )
+        if finer:
+            label = _unit_label(application, italian=italian)
+            strategies.append(
+                f"Per il fattore '{factor.name}', riassumere le misure per unita «{label}» prima del "
+                f"confronto: il numero di unita «{label}» trattate e il limite superiore delle "
+                f"repliche indipendenti. In alternativa, rappresentare esplicitamente la dipendenza "
+                f"tra misure della stessa unita «{label}»."
+                if italian
+                else f"For factor '{factor.name}', summarise measurements per {label} before the "
+                f"comparison: the number of treated {label} units bounds the independent "
+                f"replicates. Alternatively, explicitly represent the dependence among measurements "
+                f"of the same {label}."
+            )
+    kinds = {process.kind for process in block.processes}
+    if "representative_experiment" in kinds:
+        strategies.append(
+            "Includere tutti gli esperimenti eseguiti, con l'esperimento come livello di replicazione, "
+            "invece di un solo esperimento rappresentativo."
+            if italian
+            else "Include every experiment performed, with the experiment as the level of replication, "
+            "instead of a single representative experiment."
+        )
+    if "control_normalization" in kinds:
+        strategies.append(
+            "Conservare la variabilita del controllo (valori grezzi per esperimento, con l'esperimento "
+            "come blocco) invece di fissarlo a una costante."
+            if italian
+            else "Keep the control's variability (raw values per experiment, with the experiment as a "
+            "block) instead of fixing it to a constant."
+        )
+    if "multiple_testing" in kinds:
+        strategies.append(
+            "Dichiarare l'esito primario prespecificato oppure controllare l'errore sui confronti multipli."
+            if italian
+            else "Declare the prespecified primary outcome or control the error across multiple comparisons."
+        )
+    if "repeated_measure" in kinds:
+        strategies.append(
+            "Trattare le misure ripetute sulla stessa unita come un profilo di quell'unita, non come "
+            "repliche indipendenti tempo per tempo."
+            if italian
+            else "Treat repeated measurements on the same unit as that unit's profile, not as independent "
+            "replicates at each time point."
+        )
+    if any(node.type is NodeType.BATCH for node in block.hierarchy.nodes):
+        strategies.append(
+            "Rappresentare giorno, lotto o corsa come blocco nel confronto e verificare che il fattore "
+            "sia bilanciato tra i blocchi."
+            if italian
+            else "Represent day, batch or run as a block in the comparison and check that the factor is "
+            "balanced across blocks."
+        )
+    return strategies
 
 
 def _scenario_assumption(scenario: Any) -> str:

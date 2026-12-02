@@ -30,6 +30,7 @@ def write_json(report: Report, path: Path) -> Path:
     path.write_text(
         json.dumps(report_to_dict(report), indent=2, ensure_ascii=False, sort_keys=True),
         encoding="utf-8",
+        newline="\n",
     )
     return path
 
@@ -46,6 +47,7 @@ def write_yaml(report: Report, path: Path) -> Path:
     path.write_text(
         json.dumps(report_to_dict(report), indent=2, ensure_ascii=False, sort_keys=True) + "\n",
         encoding="utf-8",
+        newline="\n",
     )
     return path
 
@@ -108,5 +110,6 @@ def write_graph(block: ExperimentBlock, path: Path) -> Path:
     path.write_text(
         json.dumps(graph_to_dict(block), indent=2, ensure_ascii=False, sort_keys=True),
         encoding="utf-8",
+        newline="\n",
     )
     return path

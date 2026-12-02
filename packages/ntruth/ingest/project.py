@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import BinaryIO
 
 from ntruth import SCHEMA_VERSION
+from ntruth.fs_portable import publish_exclusive, replace_file
 from ntruth.ingest.safety import (
     MAX_FILES,
     SUPPORTED_EXTENSIONS,
@@ -102,13 +103,13 @@ def _atomic_write_text(path: Path, content: str) -> None:
     )
     temporary = Path(temporary_name)
     try:
-        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
             handle.write(content)
             handle.flush()
             os.fsync(handle.fileno())
         if path.is_symlink():
             raise SafetyError(f"manifest symlink non ammesso: {path}")
-        os.replace(temporary, path)
+        replace_file(temporary, path)
         _fsync_directory(path.parent)
     finally:
         temporary.unlink(missing_ok=True)
@@ -159,6 +160,9 @@ class IngestResult:
 
 def _open_nofollow(path: Path) -> BinaryIO:
     """Apre in lettura rifiutando i symlink sul componente finale (TOCTOU)."""
+    if not hasattr(os, "O_NOFOLLOW") and path.is_symlink():
+        # Windows non ha O_NOFOLLOW: controllo esplicito, con una finestra TOCTOU residua.
+        raise SafetyError(f"symlink non seguito durante l'apertura: {path}")
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
     try:
         return os.fdopen(os.open(path, flags), "rb")
@@ -188,10 +192,11 @@ def _copy_source_exclusive(source: Path, destination: Path, *, expected_sha256: 
         shutil.copy2(source, temporary)
         if sha256_of(temporary) != expected_sha256:
             raise SafetyError("la sorgente e cambiata durante la copia")
-        with temporary.open("rb") as handle:
+        # Su Windows fsync (_commit) rifiuta un handle in sola lettura: EBADF.
+        with temporary.open("r+b") as handle:
             os.fsync(handle.fileno())
         try:
-            os.link(temporary, destination)
+            publish_exclusive(temporary, destination)
         except FileExistsError:
             if (
                 destination.is_symlink()
@@ -420,7 +425,10 @@ class Project:
         project_file = ProjectFile(
             file_id=stable_id("fil", path.name, checksum),
             filename=path.name,
-            relative_path=str(destination.relative_to(self.root)),
+            # Separatore "/" su ogni sistema: un progetto creato su Windows resta
+            # apribile su macOS e Linux, e il checksum del manifest non dipende
+            # dal sistema operativo.
+            relative_path=destination.relative_to(self.root).as_posix(),
             media_type=SUPPORTED_EXTENSIONS[path.suffix.lower()],
             size_bytes=destination.stat().st_size,
             sha256=checksum,

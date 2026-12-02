@@ -18,6 +18,14 @@ from ntruth.governance.repository_policy import (
     tracked_paths_from_git_v8,
 )
 
+pytestmark = pytest.mark.skipif(
+    sys.platform == "win32",
+    reason=(
+        "Lo scanner di policy del repository e solo POSIX (O_NOFOLLOW, descrittori di "
+        "directory, inventario dei mount): su Windows fallisce chiuso con UNSAFE_PATH."
+    ),
+)
+
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 

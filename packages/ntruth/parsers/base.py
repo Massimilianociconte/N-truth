@@ -52,6 +52,10 @@ class RawBlock:
     kind: BlockKind
     text: str
     level: int = 0
+    #: Pagina (da 1) su cui comincia il blocco, solo per i PDF letti dal layout;
+    #: None per gli altri formati e per il ripiego su pypdf. Serve alla forensica
+    #: per citare la pagina di una frase.
+    page: int | None = None
 
 
 @dataclass(slots=True)

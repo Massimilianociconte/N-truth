@@ -5,7 +5,7 @@
 **COMPLETE for the single scoped P1 consumer-inode race.**
 
 - Base SHA: `bacd2f19f163f72dd32f0f613ea548738e9f9cb4`
-- Worktree: `/Users/massimilianociconte/Documents/N-truth/.worktrees/prd-v8-full-20260808`
+- Worktree: `/Users/massimilianociconte/Documents/Progetti/N-truth/.worktrees/prd-v8-full-20260808`
 - Branch: `codex/prd-v8-full-migration-20260808`
 - No training, MLX/model import in the parent, model load/download, network access,
   external dataset access, or Task 6/7 implementation was performed.

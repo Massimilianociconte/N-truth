@@ -39,7 +39,7 @@ La voce **Progettazione D0** applica il microdominio congelato della v0.1-D:
 7. verifica degli invarianti, tutti i sette `DeterminabilityState`, conteggi lifecycle scope-aware,
    Evidence View e anteprima della proof trace `GEN-001@1.1.0`;
 8. compilazione canonica tramite `POST /v1/prospective/d0/compile`, ruleset fissato a
-   `ntruth-core@0.3.0` e hard verifier server-side.
+   `ntruth-core@0.4.0` e hard verifier server-side.
 
 Prima della compilazione, lo stato live e la proof trace visibile sono controlli client non
 autorevoli. Il click **Compila con verificatore D0** invia il draft e le righe al motore Python e
@@ -66,6 +66,28 @@ consente di chiudere il progetto ed eliminare il checkpoint della sessione. Nel 
 retrospettivo il canvas grafico libero è classificato **esteso sperimentale · post-v0.1-D**: è
 disattivo per default e richiede un opt-in esplicito, mentre il percorso D0 ufficiale usa wizard,
 tabelle, Core Profile e proof trace.
+
+## Strumenti autonomi (Potenza, Piano in vivo, Controlla un articolo)
+
+Il gruppo **Strumenti** della barra laterale è sempre attivo, anche senza progetto o demo, e si
+apre direttamente con `?view=power|invivo|papercheck`. Ogni schermata vive in una propria
+cartella (`src/power/`, `src/invivo/`, `src/papercheck/`), usa i client di `src/toolsApi.ts` e
+non chiama il motore finché non si preme il pulsante di calcolo; lo stato resta montato quando si
+cambia sezione.
+
+- **Potenza** (`/v1/power/calculate|effect-size|curve|justification`): N analizzabili, per gruppo
+  e da arruolare con dropout, curva SVG con tabella dei dati, testo per il comitato etico in IT/EN.
+  La domanda sull'indipendenza non ha risposta predefinita. Risultato da confermare con un
+  biostatistico; N-Truth non consiglia test.
+- **Piano in vivo** (`/v1/prospective/in-vivo/plan`): tre modelli (animale, madre/nidiata, gabbia),
+  unità dichiarate e non derivate, sample sheet e lista di randomizzazione in CSV, bozza dei
+  Metodi; collegamento facoltativo all'ultimo calcolo di potenza (scale d, dz, f, f², w). Il seme
+  resta stringa: supera 2^53. Il wizard guidato rimanda qui quando riceve
+  `guided_template_in_vivo_units`.
+- **Controlla un articolo** (`/v1/forensics/document/upload`, PDF/DOCX/MD/TXT fino a 64 MB): esiti
+  coerente / incoerenza da verificare / non verificabile, con posizione e aritmetica; GRIM solo
+  con dati interi dichiarati; aiuto ARRIVE senza giudizio di conformità. I descrittivi richiedono
+  tabelle strutturate (DOCX/PDF), non tabelle Markdown.
 
 ## Test e build
 

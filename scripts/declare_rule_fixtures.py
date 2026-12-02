@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-RULESET = Path("rulesets/ntruth-core-0.3.0.json")
+RULESET = Path("rulesets/ntruth-core-0.4.0.json")
 FIXTURE_SOURCE = "tests/rule_fixtures/context_factory.py"
 
 
@@ -16,9 +16,7 @@ def main() -> None:
         rule_id = rule["rule_id"]
         has_abstention = bool(rule.get("abstain_if"))
         has_exception = bool(rule.get("exceptions"))
-        ambiguous_outcome = "not_applicable"
-        if has_abstention and rule_id != "GEN-002":
-            ambiguous_outcome = "abstained"
+        ambiguous_outcome = "abstained" if has_abstention else "not_applicable"
         rule["fixtures"] = [
             {
                 "id": f"{rule_id}-positive",
@@ -61,7 +59,9 @@ def main() -> None:
                 "expected_outcome": "excepted" if has_exception else "not_applicable",
             },
         ]
-    RULESET.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    RULESET.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
 
 
 if __name__ == "__main__":

@@ -149,7 +149,20 @@ def test_07_real_custodial_test_snapshot_validator_is_distinct_from_training(
     assert runtime_verified["snapshot_id"] == manifest.snapshot_id
 
 
-@pytest.mark.parametrize("entry_kind", ("test", "external", "symlink", "fifo"))
+@pytest.mark.parametrize(
+    "entry_kind",
+    (
+        "test",
+        "external",
+        "symlink",
+        pytest.param(
+            "fifo",
+            marks=pytest.mark.skipif(
+                not hasattr(os, "mkfifo"), reason="os.mkfifo non esiste su Windows"
+            ),
+        ),
+    ),
+)
 def test_08_training_snapshot_rejects_every_unmanifested_or_nonregular_entry(
     tmp_path: Path, entry_kind: str
 ) -> None:

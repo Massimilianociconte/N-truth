@@ -587,6 +587,7 @@ def _write_json(path: Path, value: Any) -> None:
     temporary.write_text(
         json.dumps(value, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
         encoding="utf-8",
+        newline="\n",
     )
     temporary.replace(path)
 
@@ -885,7 +886,7 @@ def _stream_command(
     output_lines: list[str] = []
     peak_memory: float | None = None
     log_path.parent.mkdir(parents=True, exist_ok=True)
-    with log_path.open("a", encoding="utf-8") as log:
+    with log_path.open("a", encoding="utf-8", newline="\n") as log:
         log.write(f"\n[{utc_now()}] command: {json.dumps(command)}\n")
         process = subprocess.Popen(
             command,

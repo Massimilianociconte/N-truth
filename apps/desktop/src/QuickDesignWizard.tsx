@@ -16,6 +16,7 @@ import type {
   ProspectiveArtifactV8,
   QuickDesignV8Response,
 } from "./types";
+import { artifactLabel, pick, PlainTyped, TechnicalDetails, TechToken, TYPED_STATE_LABEL } from "./plainLanguage";
 
 type EditableAnswer = {
   status: GuidedAnswerStatus;
@@ -55,21 +56,28 @@ function completeAnswer(answer: EditableAnswer): boolean {
 
 function AnswerField({
   label,
+  hint,
   answer,
   onChange,
+  language,
   disabled = false,
 }: {
   label: string;
+  hint?: string;
   answer: EditableAnswer;
   onChange: (answer: EditableAnswer) => void;
+  language: "it" | "en";
   disabled?: boolean;
 }) {
+  const it = language === "it";
+  const reasonLabel = it ? `${label}: perché non è disponibile` : `${label}: why it is not available`;
+  const statusLabel = it ? `${label}: è disponibile?` : `${label}: is it available?`;
   return (
     <div className="guided-answer">
       <label className="field-label">
-        {label} · stato
+        {statusLabel}
         <select
-          aria-label={`${label} stato`}
+          aria-label={statusLabel}
           disabled={disabled}
           value={answer.status}
           onChange={(event) =>
@@ -80,14 +88,14 @@ function AnswerField({
             })
           }
         >
-          <option value="PROVIDED">Presente · PROVIDED</option>
-          <option value="NOT_AVAILABLE">Non disponibile · NOT_AVAILABLE</option>
+          <option value="PROVIDED">{it ? "Sì, lo inserisco" : "Yes, I will enter it"}</option>
+          <option value="NOT_AVAILABLE">{it ? "Non disponibile: spiego perché" : "Not available: I explain why"}</option>
         </select>
       </label>
       <label className="field-label">
-        {answer.status === "PROVIDED" ? label : `${label} · rationale`}
+        {answer.status === "PROVIDED" ? label : reasonLabel}
         <input
-          aria-label={answer.status === "PROVIDED" ? label : `${label} rationale`}
+          aria-label={answer.status === "PROVIDED" ? label : reasonLabel}
           disabled={disabled}
           value={answer.status === "PROVIDED" ? answer.value : answer.rationale}
           onChange={(event) =>
@@ -98,6 +106,7 @@ function AnswerField({
             })
           }
         />
+        {hint && answer.status === "PROVIDED" && <small>{hint}</small>}
       </label>
     </div>
   );
@@ -113,30 +122,74 @@ export function downloadProspectiveArtifact(artifact: ProspectiveArtifactV8): vo
   URL.revokeObjectURL(url);
 }
 
-function scientificError(error: unknown, language: "it" | "en"): string {
+type WizardError = { message: string; technical?: string; inVivo?: boolean };
+
+const IN_VIVO_UNITS_ERROR = "guided_template_in_vivo_units";
+
+type GuidedInVivoDetail = {
+  type?: string;
+  msg?: string;
+  ctx?: { fields?: string[]; terms?: string[]; message_it?: string; message_en?: string };
+};
+
+/** 422 del motore: le unità indicate sono animali, il percorso guidato è solo per colture. */
+function inVivoUnitsError(error: unknown, language: "it" | "en"): WizardError | undefined {
+  if (!(error instanceof ApiError) || error.status !== 422 || !Array.isArray(error.detail)) return undefined;
+  const item = (error.detail as GuidedInVivoDetail[]).find((entry) => entry?.type === IN_VIVO_UNITS_ERROR);
+  if (!item) return undefined;
+  const terms = (item.ctx?.terms ?? []).join(", ");
+  const it = language === "it";
+  return {
+    inVivo: true,
+    message: it
+      ? `Questo percorso guidato è per colture cellulari. Le unità che hai indicato${terms ? ` (${terms})` : ""} sono animali o gruppi di animali: per un esperimento su animali usa il Piano in vivo. La sorgente biologica può comunque essere un animale, per esempio fibroblasti embrionali di topo.`
+      : `This guided path is for cell cultures. The units you entered${terms ? ` (${terms})` : ""} are animals or groups of animals: for an animal experiment use the In-vivo plan. The biological source can still be an animal, for example mouse embryonic fibroblasts.`,
+    technical: [
+      IN_VIVO_UNITS_ERROR,
+      (item.ctx?.fields ?? []).join(", "),
+      it ? item.ctx?.message_it : item.ctx?.message_en,
+    ]
+      .filter(Boolean)
+      .join(" · "),
+  };
+}
+
+function scientificError(error: unknown, language: "it" | "en"): WizardError {
+  const it = language === "it";
+  const inVivo = inVivoUnitsError(error, language);
+  if (inVivo) return inVivo;
   if (
     error instanceof ApiError &&
     error.status === 409 &&
     apiErrorCode(error) === "SCIENTIFIC_REVIEW_REQUIRED"
   ) {
     const issue = apiErrorIssueId(error);
-    return `${language === "it" ? "Revisione scientifica richiesta" : "Scientific review required"}${issue ? ` · ${issue}` : ""}. ${error.message}`;
+    return {
+      message: it
+        ? "Revisione scientifica richiesta: questo caso va rivisto da un esperto prima di calcolare il risultato."
+        : "Scientific review required: an expert must review this case before the result can be computed.",
+      technical: `${issue ? `${issue} · ` : ""}${error.message}`,
+    };
   }
-  return error instanceof Error
-    ? error.message
-    : language === "it"
-      ? "Compilazione non completata."
-      : "Compilation did not complete.";
+  return {
+    message: it
+      ? "Il calcolo non è stato completato. Controlla i campi e riprova; se il problema resta, apri i dettagli tecnici."
+      : "The computation did not complete. Check the fields and try again; if it persists, open the technical details.",
+    technical: error instanceof Error ? error.message : undefined,
+  };
 }
 
 export function QuickDesignWizard({
   language,
   onComplete,
   initialStep = 1,
+  onOpenInVivo,
 }: {
   language: "it" | "en";
   onComplete: (response: QuickDesignV8Response) => void;
   initialStep?: number;
+  /** Porta alla schermata Piano in vivo (chiude il dialogo di import). */
+  onOpenInVivo?: () => void;
 }) {
   const [step, setStep] = useState(initialStep);
   const [blockTitle, setBlockTitle] = useState("");
@@ -177,7 +230,7 @@ export function QuickDesignWizard({
   const [actorRole, setActorRole] = useState("");
   const [reviewed, setReviewed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<WizardError>();
 
   const factorLevelValues = useMemo(
     () =>
@@ -306,11 +359,15 @@ export function QuickDesignWizard({
     }
   };
 
+  const it = language === "it";
+  const t = (italian: string, english: string) => (it ? italian : english);
+
   const textField = (
     label: string,
     value: string,
     setValue: (value: string) => void,
     disabled = false,
+    hint?: string,
   ) => (
     <label className="field-label">
       {label}
@@ -320,140 +377,162 @@ export function QuickDesignWizard({
         value={value}
         onChange={(event) => setValue(event.target.value)}
       />
+      {hint && <small>{hint}</small>}
     </label>
   );
 
+  const stepNames = it
+    ? ["Esperimento", "Materiale biologico", "Domanda", "Trattamento", "Piano e controllo"]
+    : ["Experiment", "Biological material", "Question", "Treatment", "Plan and check"];
+
   return (
-    <section className="guided-wizard" aria-label="Quick Design v8 guided builder">
-      <div className="guided-progress" aria-label="Avanzamento Quick Design">
-        <strong>Passo {step} di 5</strong>
-        <span>{["Blocco", "Fonte e unità", "Query", "Eventi", "Piano e review"][step - 1]}</span>
+    <section className="guided-wizard" aria-label={t("Descrizione guidata dell’esperimento", "Guided experiment description")}>
+      <div className="guided-progress" aria-label={t("Avanzamento", "Progress")}>
+        <strong>{t(`Passo ${step} di 5`, `Step ${step} of 5`)}</strong>
+        <span>{stepNames[step - 1]}</span>
         <progress max={5} value={step} />
       </div>
 
       {step === 1 && (
         <div className="guided-step">
           <label className="field-label">
-            Template
-            <select aria-label="Template" value="simple_cell_culture" disabled>
-              <option value="simple_cell_culture">simple_cell_culture</option>
+            {t("Tipo di esperimento", "Experiment type")}
+            <select aria-label={t("Tipo di esperimento", "Experiment type")} value="simple_cell_culture" disabled>
+              <option value="simple_cell_culture">{t("Coltura cellulare semplice", "Simple cell culture")}</option>
             </select>
+            <small>{t("Per ora è disponibile solo questo modello.", "Only this template is available for now.")}</small>
           </label>
-          {textField("Titolo del blocco", blockTitle, setBlockTitle)}
+          {textField(t("Titolo dell’esperimento", "Experiment title"), blockTitle, setBlockTitle)}
         </div>
       )}
 
       {step === 2 && (
         <div className="guided-step guided-grid">
-          <AnswerField label="Descrizione della fonte" answer={source} onChange={setSource} />
-          <AnswerField label="Preparazione" answer={preparation} onChange={setPreparation} />
+          <AnswerField language={language} label={t("Origine del materiale biologico", "Origin of the biological material")} hint={t("es. colture primarie di fibroblasti", "e.g. primary fibroblast cultures")} answer={source} onChange={setSource} />
+          <AnswerField language={language} label={t("Come è stato preparato", "How it was prepared")} hint={t("es. una preparazione di coltura per donatore", "e.g. one culture preparation per donor")} answer={preparation} onChange={setPreparation} />
           <AnswerField
-            label="Tipo unità della fonte biologica"
+            language={language}
+            label={t("Unità di origine", "Source unit")}
+            hint={t("es. donatore, animale, preparazione di coltura", "e.g. donor, animal, culture preparation")}
             answer={biologicalSourceUnit}
             onChange={setBiologicalSourceUnit}
           />
-          <AnswerField label="Unità candidata" answer={candidateUnit} onChange={setCandidateUnit} />
+          <AnswerField language={language} label={t("Unità sperimentale candidata", "Candidate experimental unit")} hint={t("es. pozzetto, piastra", "e.g. well, plate")} answer={candidateUnit} onChange={setCandidateUnit} />
         </div>
       )}
 
       {step === 3 && (
         <div className="guided-step guided-grid">
-          {textField("Fattore", factor, setFactor)}
-          {textField("Livelli del fattore", factorLevels, setFactorLevels)}
-          {textField("Contrasto", contrast, setContrast)}
-          {textField("Endpoint", endpoint, setEndpoint)}
-          {textField("Timepoint", timepoint, setTimepoint)}
-          {textField("Estimand", estimand, setEstimand)}
-          {textField("Popolazione", population, setPopulation)}
-          {textField("Livello inferenziale", inferenceLevel, setInferenceLevel)}
+          {textField(t("Fattore", "Factor"), factor, setFactor, false, t("Cosa cambi tra i gruppi, es. trattamento", "What differs between groups, e.g. treatment"))}
+          {textField(t("Livelli del fattore", "Factor levels"), factorLevels, setFactorLevels, false, t("Almeno due, separati da virgola, es. veicolo, farmaco", "At least two, comma-separated, e.g. vehicle, drug"))}
+          {textField(t("Confronto principale", "Main comparison"), contrast, setContrast, false, t("es. veicolo_vs_farmaco", "e.g. vehicle_vs_drug"))}
+          {textField("Endpoint", endpoint, setEndpoint, false, t("Cosa misuri, es. vitalità", "What you measure, e.g. viability"))}
+          {textField("Timepoint", timepoint, setTimepoint, false, t("Quando misuri, es. T24H", "When you measure, e.g. T24H"))}
+          {textField(t("Effetto da stimare (estimand)", "Effect to estimate (estimand)"), estimand, setEstimand, false, t("es. differenza tra medie", "e.g. mean difference"))}
+          {textField(t("A chi si applica il risultato", "Who the result applies to"), population, setPopulation, false, t("Popolazione o insieme di unità a cui estendi la conclusione", "Population or set of units your conclusion extends to"))}
+          {textField(t("Livello a cui trai la conclusione", "Level you draw conclusions at"), inferenceLevel, setInferenceLevel, false, t("es. coltura, animale", "e.g. culture, animal"))}
         </div>
       )}
 
       {step === 4 && (
         <div className="guided-step guided-grid">
           <AnswerField
-            label="Tipo unità di assegnazione"
+            language={language}
+            label={t("Unità a cui assegni il trattamento", "Unit you assign the treatment to")}
+            hint={t("es. pozzetto, piastra, animale", "e.g. well, plate, animal")}
             answer={assignmentUnit}
             onChange={setAssignmentUnit}
           />
           <AnswerField
-            label="ID unità di assegnazione"
+            language={language}
+            label={t("Codici delle unità assegnate", "IDs of the assigned units")}
+            hint={t("Separati da virgola", "Comma-separated")}
             answer={assignmentIds}
             onChange={setAssignmentIds}
           />
           <AnswerField
-            label="Tipo unità di applicazione"
+            language={language}
+            label={t("Unità su cui applichi il trattamento", "Unit you apply the treatment to")}
             answer={applicationUnit}
             onChange={setApplicationUnit}
           />
           <AnswerField
-            label="ID unità di applicazione"
+            language={language}
+            label={t("Codici delle unità trattate", "IDs of the treated units")}
+            hint={t("Separati da virgola", "Comma-separated")}
             answer={applicationIds}
             onChange={setApplicationIds}
           />
-          <AnswerField label="Intervento" answer={intervention} onChange={setIntervention} />
+          <AnswerField language={language} label={t("Intervento", "Intervention")} hint={t("es. lotto del farmaco", "e.g. drug batch")} answer={intervention} onChange={setIntervention} />
           <AnswerField
-            label="Tipo unità di esposizione effettiva"
+            language={language}
+            label={t("Unità realmente esposta al trattamento", "Unit actually exposed to the treatment")}
             answer={exposureUnit}
             onChange={setExposureUnit}
           />
-          <AnswerField label="ID unità esposte" answer={exposedIds} onChange={setExposedIds} />
+          <AnswerField language={language} label={t("Codici delle unità esposte", "IDs of the exposed units")} hint={t("Separati da virgola", "Comma-separated")} answer={exposedIds} onChange={setExposedIds} />
           <AnswerField
-            label="Percorso di esposizione"
+            language={language}
+            label={t("Come arriva il trattamento", "How the treatment reaches the unit")}
+            hint={t("es. aggiunta diretta al terreno", "e.g. added directly to the medium")}
             answer={exposurePathway}
             onChange={setExposurePathway}
           />
           <AnswerField
-            label="Contenitore di esposizione"
+            language={language}
+            label={t("Contenitore durante l’esposizione", "Container during exposure")}
+            hint={t("es. piastra-01", "e.g. plate-01")}
             answer={exposureContainer}
             onChange={setExposureContainer}
           />
           <label className="field-label">
-            Interferenza
+            {t("Le unità possono influenzarsi a vicenda?", "Can units affect each other?")}
             <select
-              aria-label="Interferenza"
+              aria-label={t("Le unità possono influenzarsi a vicenda?", "Can units affect each other?")}
               value={interference}
               onChange={(event) => setInterference(event.target.value as "UNKNOWN" | "POSSIBLE")}
             >
-              <option value="UNKNOWN">UNKNOWN</option>
-              <option value="POSSIBLE">POSSIBLE</option>
+              <option value="UNKNOWN">{t("Non so", "I don't know")}</option>
+              <option value="POSSIBLE">{t("Sì, è possibile", "Yes, possibly")}</option>
             </select>
           </label>
-          {textField("Razionale interferenza", interferenceRationale, setInterferenceRationale)}
+          {textField(t("Spiega la risposta sull’influenza tra unità", "Explain your answer on units affecting each other"), interferenceRationale, setInterferenceRationale, false, t("es. i pozzetti condividono la stessa piastra", "e.g. wells share the same plate"))}
           <label className="field-label">
-            Timing assegnazione rispetto all&apos;applicazione
+            {t("Quando assegni il trattamento rispetto a quando lo applichi?", "When do you assign the treatment relative to applying it?")}
             <select
-              aria-label="Timing assegnazione rispetto all'applicazione"
+              aria-label={t("Quando assegni il trattamento rispetto a quando lo applichi?", "When do you assign the treatment relative to applying it?")}
               value={timing}
               onChange={(event) =>
                 setTiming(event.target.value as typeof timing)
               }
             >
-              <option value="UNKNOWN">UNKNOWN</option>
-              <option value="BEFORE">BEFORE</option>
-              <option value="AFTER">AFTER</option>
-              <option value="SAME_EVENT">SAME_EVENT</option>
-              <option value="OVERLAPS">OVERLAPS</option>
+              <option value="UNKNOWN">{t("Non so", "I don't know")}</option>
+              <option value="BEFORE">{t("Prima", "Before")}</option>
+              <option value="AFTER">{t("Dopo", "After")}</option>
+              <option value="SAME_EVENT">{t("Nello stesso momento", "At the same moment")}</option>
+              <option value="OVERLAPS">{t("I due momenti si sovrappongono", "The two overlap")}</option>
             </select>
           </label>
           {timing === "UNKNOWN" &&
-            textField("Razionale timing sconosciuto", timingRationale, setTimingRationale)}
+            textField(t("Perché il momento non è noto", "Why the timing is unknown"), timingRationale, setTimingRationale)}
         </div>
       )}
 
       {step === 5 && (
         <div className="guided-step">
           <AnswerField
-            label="Tipo unità pianificata"
+            language={language}
+            label={t("Unità che conti nel piano", "Unit you count in the plan")}
+            hint={t("es. pozzetto", "e.g. well")}
             answer={plannedUnit}
             onChange={setPlannedUnit}
             disabled={Boolean(preview)}
           />
-          <div className="guided-groups" aria-label="Gruppi e conteggi pianificati">
+          <div className="guided-groups" aria-label={t("Gruppi e conteggi pianificati", "Planned groups and counts")}>
             {groups.map((group, index) => (
               <div className="guided-group-row" key={`planned-group-${index + 1}`}>
                 {textField(
-                  `Gruppo ${index + 1}`,
+                  t(`Gruppo ${index + 1}`, `Group ${index + 1}`),
                   group.groupId,
                   (value) =>
                     setGroups((current) =>
@@ -464,7 +543,8 @@ export function QuickDesignWizard({
                   Boolean(preview),
                 )}
                 <AnswerField
-                  label={`Coorte gruppo ${index + 1}`}
+                  language={language}
+                  label={t(`Coorte del gruppo ${index + 1}`, `Group ${index + 1} cohort`)}
                   answer={group.cohort}
                   disabled={Boolean(preview)}
                   onChange={(cohort) =>
@@ -476,7 +556,7 @@ export function QuickDesignWizard({
                   }
                 />
                 {textField(
-                  `Livello gruppo ${index + 1}`,
+                  t(`Livello del fattore nel gruppo ${index + 1}`, `Group ${index + 1} factor level`),
                   group.factorLevel,
                   (value) =>
                     setGroups((current) =>
@@ -487,9 +567,9 @@ export function QuickDesignWizard({
                   Boolean(preview),
                 )}
                 <label className="field-label">
-                  Conteggio gruppo {index + 1}
+                  {t(`Unità nel gruppo ${index + 1}`, `Units in group ${index + 1}`)}
                   <input
-                    aria-label={`Conteggio gruppo ${index + 1}`}
+                    aria-label={t(`Unità nel gruppo ${index + 1}`, `Units in group ${index + 1}`)}
                     type="number"
                     min={1}
                     disabled={Boolean(preview)}
@@ -517,40 +597,45 @@ export function QuickDesignWizard({
               onClick={generatePreview}
             >
               {busy ? <LoaderCircle className="spin" size={18} /> : <Check size={18} />}
-              Genera anteprima verificabile
+              {t("Mostra l’anteprima da controllare", "Show the preview to check")}
             </button>
           ) : (
-            <section className="guided-review" aria-label="Review anteprima Quick Design">
+            <section className="guided-review" aria-label={t("Anteprima da controllare", "Preview to check")}>
               <p className="preview-authority" data-testid="preview-authority">
-                {language === "it"
-                  ? "Anteprima client non canonica. Non è il risultato Python e non approva il disegno."
-                  : "Non-canonical client preview. Not the Python result and not design approval."}
+                {t(
+                  "Anteprima da controllare: non è il risultato finale e non approva il disegno. I campi qui sopra sono bloccati; torna indietro per modificarli.",
+                  "Preview to check: it is not the final result and does not approve the design. The fields above are locked; go back to change them.",
+                )}
               </p>
-              <div className="v8-contract-pins">
-                <span>{preview.summary.scenario_coverage_status}</span>
-                <span>{preview.summary.strategy_module_status}</span>
-                <span>{preview.state}</span>
-              </div>
+              <ul className="guided-status-list">
+                <li><PlainTyped language={language} token={preview.summary.scenario_coverage_status} /></li>
+                <li><PlainTyped language={language} token={preview.summary.strategy_module_status} /></li>
+                <li><PlainTyped language={language} token={preview.state} /></li>
+              </ul>
               <dl className="v8-definition-grid">
-                <div><dt>Block</dt><dd>{preview.summary.experiment_block_id}</dd></div>
-                <div><dt>Query</dt><dd>{preview.summary.inferential_query_id}</dd></div>
-                <div><dt>Planned units</dt><dd>{preview.summary.planned_unit_total}</dd></div>
-                <div><dt>Checksum</dt><dd><code>{preview.preview_checksum}</code></dd></div>
+                <div><dt>{t("Unità pianificate in totale", "Total planned units")}</dt><dd>{preview.summary.planned_unit_total}</dd></div>
                 <div>
-                  <dt>Provided fields</dt>
-                  <dd>{preview.summary.provided_field_ids.join(" · ") || "—"}</dd>
+                  <dt>{t("Informazioni fornite", "Information provided")}</dt>
+                  <dd><code>{preview.summary.provided_field_ids.join(" · ") || "—"}</code></dd>
                 </div>
                 <div>
-                  <dt>Unknown fields</dt>
-                  <dd>{preview.summary.unknown_field_ids.join(" · ") || "—"}</dd>
+                  <dt>{t("Informazioni ancora non note", "Information still unknown")}</dt>
+                  <dd><code>{preview.summary.unknown_field_ids.join(" · ") || "—"}</code></dd>
                 </div>
                 <div>
-                  <dt>Known profile gaps</dt>
-                  <dd>{preview.summary.known_profile_gaps.join(" · ")}</dd>
+                  <dt>{t("Limiti noti di questo modello", "Known limits of this template")}</dt>
+                  <dd><code>{preview.summary.known_profile_gaps.join(" · ")}</code></dd>
                 </div>
               </dl>
+              <TechnicalDetails language={language}>
+                <dl className="v8-definition-grid">
+                  <div><dt>experiment_block_id</dt><dd><code>{preview.summary.experiment_block_id}</code></dd></div>
+                  <div><dt>inferential_query_id</dt><dd><code>{preview.summary.inferential_query_id}</code></dd></div>
+                  <div><dt>preview_checksum</dt><dd><code>{preview.preview_checksum}</code></dd></div>
+                </dl>
+              </TechnicalDetails>
               <fieldset className="guided-questions">
-                <legend>Scegli un focus di review tra i predicate Theory-derived</legend>
+                <legend>{t("Quale punto vuoi controllare per primo?", "Which point do you want to check first?")}</legend>
                 {preview.visible_questions.map((question) => (
                   <label key={question.question_id}>
                     <input
@@ -562,30 +647,32 @@ export function QuickDesignWizard({
                     />
                     <span>
                       <strong>{question.text}</strong>
-                      <small>{question.theory_clause_ids.join(" · ")}</small>
                       <small>
-                        {question.priority_state} · {question.priority_review.issue_id} · {question.priority_review.status}
+                        {TYPED_STATE_LABEL[question.priority_state]
+                          ? pick(language, TYPED_STATE_LABEL[question.priority_state])
+                          : t("Priorità", "Priority")}{" "}
+                        <TechToken>{question.priority_state}</TechToken>
                       </small>
                       <small>{question.priority_review.rationale}</small>
-                      <small>
-                        evidence request: {question.evidence_required.knowledge_state}
-                        {question.evidence_required.rationale
-                          ? ` · ${question.evidence_required.rationale}`
-                          : ""}
-                      </small>
                       {question.known_gap_rationales.map((rationale) => (
                         <small key={rationale}>{rationale}</small>
                       ))}
+                      <small className="tech-line">
+                        <code>
+                          {question.theory_clause_ids.join(" · ")} · {question.priority_review.issue_id} · {question.priority_review.status} · evidence: {question.evidence_required.knowledge_state}
+                        </code>
+                        {question.evidence_required.rationale ? ` ${question.evidence_required.rationale}` : ""}
+                      </small>
                     </span>
                   </label>
                 ))}
               </fieldset>
               <details>
-                <summary>Coda completa · {preview.question_queue.length}</summary>
+                <summary>{t(`Tutte le domande (${preview.question_queue.length})`, `All questions (${preview.question_queue.length})`)}</summary>
                 <ul>
                   {preview.question_queue.map((question) => (
                     <li key={question.question_id}>
-                      <code>{question.predicate_id}</code> · {question.text}
+                      {question.text} <TechToken>{question.predicate_id}</TechToken>
                     </li>
                   ))}
                 </ul>
@@ -596,21 +683,21 @@ export function QuickDesignWizard({
                     type="button"
                     className="button secondary compact"
                     key={artifact.artifact_id}
-                    aria-label={`Scarica ${artifact.kind}`}
+                    aria-label={`${t("Scarica", "Download")} ${artifactLabel(language, artifact.kind)}`}
                     onClick={() => downloadProspectiveArtifact(artifact)}
                   >
-                    <Download size={15} /> Scarica {artifact.kind}
+                    <Download size={15} /> {t("Scarica", "Download")} {artifactLabel(language, artifact.kind)}
                   </button>
                 ))}
               </div>
-              {textField("Ruolo del revisore", actorRole, setActorRole)}
+              {textField(t("Il tuo ruolo", "Your role"), actorRole, setActorRole, false, t("es. ricercatore, dottorando, PI", "e.g. researcher, PhD student, PI"))}
               <label className="acknowledge">
                 <input
                   type="checkbox"
                   checked={reviewed}
                   onChange={(event) => setReviewed(event.target.checked)}
                 />
-                Ho revisionato questa esatta anteprima
+                {t("Ho controllato questa anteprima così com’è", "I have checked this exact preview")}
               </label>
               <button
                 type="button"
@@ -619,14 +706,28 @@ export function QuickDesignWizard({
                 onClick={confirm}
               >
                 {busy ? <LoaderCircle className="spin" size={18} /> : <Check size={18} />}
-                Conferma e compila PRD v8
+                {t("Conferma e calcola il risultato", "Confirm and compute the result")}
               </button>
             </section>
           )}
         </div>
       )}
 
-      {error && <p className="form-error" role="alert">{error}</p>}
+      {error && (
+        <div className="form-error" role="alert">
+          <p>{error.message}</p>
+          {error.inVivo && onOpenInVivo && (
+            <button type="button" className="button compact" onClick={onOpenInVivo}>
+              {language === "it" ? "Apri il piano in vivo" : "Open the in-vivo plan"}
+            </button>
+          )}
+          {error.technical && (
+            <TechnicalDetails language={language}>
+              <p><code>{error.technical}</code></p>
+            </TechnicalDetails>
+          )}
+        </div>
+      )}
       <div className="guided-navigation">
         <button
           type="button"
@@ -637,7 +738,7 @@ export function QuickDesignWizard({
             setPreview(undefined);
           }}
         >
-          <ChevronLeft size={17} /> Indietro
+          <ChevronLeft size={17} /> {t("Indietro", "Back")}
         </button>
         {step < 5 && (
           <button
@@ -646,7 +747,7 @@ export function QuickDesignWizard({
             disabled={!stepComplete || busy}
             onClick={() => setStep((current) => Math.min(5, current + 1))}
           >
-            Continua <ChevronRight size={17} />
+            {t("Continua", "Continue")} <ChevronRight size={17} />
           </button>
         )}
       </div>

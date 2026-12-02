@@ -121,12 +121,15 @@ def _projection(payload: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-#: Snapshot per versione del ruleset. Lo snapshot 0.2.0 e storico e non va
-#: riscritto: dimostra che un progetto fissato a ``ntruth-core@0.2.0`` riproduce
-#: lo stesso report byte per byte anche dopo l'introduzione di 0.3.0.
+#: Snapshot del software corrente per ciascuna versione del ruleset. Un nuovo
+#: ruleset non cambia il report prodotto con una versione precedente; un
+#: cambiamento del motore (estrattore, politica di output) invece si', ed e
+#: registrato nel CHANGELOG. La riproduzione byte per byte di un report storico
+#: richiede la stessa versione del software, non solo lo stesso ruleset.
 GOLDEN_BY_RULESET = {
     "0.2.0": GOLDEN_PATH,
     "0.3.0": GOLDEN_PATH.with_name("report_v3_software_snapshot_ruleset_0.3.0.json"),
+    "0.4.0": GOLDEN_PATH.with_name("report_v3_software_snapshot_ruleset_0.4.0.json"),
 }
 
 

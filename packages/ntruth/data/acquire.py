@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
+import shutil
 import sys
 from pathlib import Path
 from typing import Any
@@ -39,8 +39,7 @@ def cmd_status(root: Path) -> None:
         print("Status: ERROR — Root directory does not exist or volume unmounted")
         return
 
-    stat = os.statvfs(root)
-    free_gb = (stat.f_bavail * stat.f_frsize) / (1024**3)
+    free_gb = shutil.disk_usage(root).free / (1024**3)
     print(f"Available disk space on root volume: {free_gb:.2f} GB")
 
     for ds_name in ("sourcedata", "preclinie", "measeval", "craft"):

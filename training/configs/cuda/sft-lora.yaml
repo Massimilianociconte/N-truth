@@ -1,0 +1,39 @@
+# Arm A1-CUDA: LoRA SFT con TRL (riferimento riproducibile fuori da Apple Silicon).
+# Solo dati autorizzati e locali; nessun upload verso servizi esterni.
+model_name_or_path: openbmb/MiniCPM5-2B
+model_revision: 12a3808a956f869c767195e9266b59c4d21d92e2
+torch_dtype: bfloat16
+attn_implementation: sdpa
+trust_remote_code: false          # architettura Llama standard: nessun codice remoto
+dataset_path: local-data/pipeline/sft/shuffled   # train.jsonl / valid.jsonl (messages)
+assistant_only_loss: true         # loss solo sui token dell'assistente
+# ATTENZIONE: TRL la applica solo se il template ha il marcatore {% generation %};
+# quello di MiniCPM5-2B non lo ha. Usare il formato prompt/completion
+# (training/plans/COMPUTE_BACKEND_DECISION.md, sezione 5).
+chat_template_kwargs: {enable_thinking: false}
+max_length: 2048
+packing: false                    # attivare solo dopo il confronto ON/OFF (sezione 11)
+per_device_train_batch_size: 4
+gradient_accumulation_steps: 4    # batch effettivo 16
+learning_rate: 1.0e-4
+lr_scheduler_type: cosine
+warmup_ratio: 0.03
+weight_decay: 0.0
+max_grad_norm: 1.0
+num_train_epochs: 3
+eval_strategy: steps
+eval_steps: 100
+save_strategy: steps
+save_steps: 100
+save_total_limit: 5
+load_best_model_at_end: false     # la selezione avviene con select_checkpoint.py sulle metriche di dev
+bf16: true
+gradient_checkpointing: true
+seed: 13
+data_seed: 13
+use_peft: true
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.05
+lora_target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+report_to: none

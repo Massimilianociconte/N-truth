@@ -19,6 +19,7 @@ from ntruth.schemas.experiment import (
     NKind,
     UnitAssessment,
 )
+from ntruth.schemas.graph import NodeType, rank_of
 from ntruth.schemas.rules import RuleEvaluation, RuleOutcome
 
 _WITHHELD_EVALUATION_PREFIX = "output_withheld_by_determinability:"
@@ -304,16 +305,62 @@ def _has_numeric_count(count: object) -> bool:
     )
 
 
+_CLAUSE_SPLIT_RE = re.compile(r"[.;:]\s+|[.;:]$")
+#: "Unita sperimentale: Animal", "n indipendente = 6": il termine fa da
+#: etichetta e il valore segue dopo i due punti, fuori dalla sua proposizione.
+_LABELLED_VALUE_RE = re.compile(
+    rf"(?:{_DECISIVE_ALERT_TEXT_RE.pattern})\s*[:=]\s*(?P<value>[^.;]+)",
+    re.IGNORECASE,
+)
+#: Un conteggio scritto in lettere e un valore quanto una cifra. Esclusi gli
+#: omografi ("una" articolo, "one" pronome, "due to").
+_DIGIT_RE = re.compile(
+    r"\d|\b(?:two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|"
+    r"due(?!\s+to\b)|tre|quattro|cinque|sei|sette|otto|nove|dieci|undici|dodici)\b",
+    re.IGNORECASE,
+)
+#: Nomi di livello che, accanto a un termine decisivo, formano un valore unico
+#: ("Well is the experimental unit", "experimental_unit=Well").
+#: Solo tipi di unita della gerarchia (con rango): parole generiche come
+#: "Count" o "Group" non sono livelli e non devono far scattare il filtro.
+_UNIT_TYPE_NAMES = sorted(
+    {re.escape(str(item.value).rstrip("_")) for item in NodeType if rank_of(item) is not None},
+    key=len,
+    reverse=True,
+)
+_LEVEL_WORD_RE = re.compile(
+    r"\b(?:"
+    + "|".join(_UNIT_TYPE_NAMES)
+    + r"|cells?|wells?|plates?|animals?|mice|mouse|rats?|donors?|dams?|litters?|cages?|"
+    r"cultures?|slices?|sections?|fields?|pools?|cellul[ae]|pozzett[oi]|piastr[ae]|"
+    r"animal[ei]|topi|donator[ei]|colture?|coltura|gabbi[ae]|cucciolat[ae])\b",
+    re.IGNORECASE,
+)
+
+
 def _alert_discloses_decisive_output(alert: Alert) -> bool:
     # I ruleset locali non sono vincolati agli ID canonici. Il confine pubblico
     # deve quindi riconoscere anche le principali forme IT/EN dei due output
     # decisivi, incluse le chiavi template ``experimental_unit`` e
-    # ``n_independent``. Fuori da DETERMINATE si preferisce omettere un alert
-    # ambiguo anziche pubblicare un valore unico proveniente da una regola
-    # custom non ancora classificata.
-    return alert.rule_id in _DECISIVE_ALERT_RULE_IDS or bool(
-        _DECISIVE_ALERT_TEXT_RE.search(alert.message)
+    # ``n_independent``. Fuori da DETERMINATE si omette un alert che, nella
+    # stessa proposizione del termine decisivo, riporta un valore: un numero o
+    # il nome di un livello. Un avvertimento che nega l'indipendenza senza
+    # nominare valori ("il tempo non aumenta n indipendente") resta pubblico:
+    # nasconderlo toglierebbe all'utente proprio il segnale di pseudoreplicazione.
+    if alert.rule_id in _DECISIVE_ALERT_RULE_IDS:
+        return True
+    if any(
+        _names_a_value(match.group("value")) for match in _LABELLED_VALUE_RE.finditer(alert.message)
+    ):
+        return True
+    return any(
+        _DECISIVE_ALERT_TEXT_RE.search(clause) and _names_a_value(clause)
+        for clause in _CLAUSE_SPLIT_RE.split(alert.message)
     )
+
+
+def _names_a_value(text: str) -> bool:
+    return bool(_DIGIT_RE.search(text) or _LEVEL_WORD_RE.search(text))
 
 
 def apply_rule_evaluation_output_policy(

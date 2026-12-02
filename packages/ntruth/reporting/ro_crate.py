@@ -202,5 +202,6 @@ def write_ro_crate(
     path.write_text(
         json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=True),
         encoding="utf-8",
+        newline="\n",
     )
     return path

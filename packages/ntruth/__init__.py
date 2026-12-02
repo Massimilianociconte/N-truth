@@ -9,7 +9,7 @@ __version__ = "0.1.0"
 
 # Versioni dei contratti, riportate in ogni report (PRD FR-034).
 SCHEMA_VERSION = "0.3.0"
-PARSER_VERSION = "0.3.0"
+PARSER_VERSION = "0.5.0"
 GRAPH_VERSION = "0.3.0"
 ONTOLOGY_VERSION = "0.2.0"
 

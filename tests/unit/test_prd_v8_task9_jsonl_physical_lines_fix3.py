@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import tempfile
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -14,6 +15,14 @@ from ntruth.training.records import (
     DatasetFormatError,
     SupervisedRecord,
     loads_supervised_jsonl,
+)
+
+pytestmark = pytest.mark.skipif(
+    sys.platform == "win32",
+    reason=(
+        "Il runtime MLX passa i dati per descrittori anonimi e directory sigillate (solo "
+        "POSIX); MLX gira solo su macOS."
+    ),
 )
 
 

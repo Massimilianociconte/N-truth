@@ -98,3 +98,23 @@ def test_design_effect_is_diagnostic_only() -> None:
     assert calc.clustered_n_diagnostic(24, 5.95) == 143
     with pytest.raises(ValueError):
         calc.design_effect(1.0, 0.1)
+
+
+# Riferimenti scipy.stats.nct.cdf (1.18). La vecchia quadratura sui quantili chi2
+# sbagliava fino a ~1e-4 con pochi gradi di liberta; la serie AS 243 resta < 1e-10.
+NCT_REFERENCE = [
+    (4.0, 0.5, 2.7764451051977987, 0.941236424963553),
+    (10.0, 1.0, 2.2281388519649385, 0.8538795550078686),
+    (3.0, 6.0, 3.182446305284263, 0.03299936008944803),
+    (17.3, -0.5, 1.2, 0.9504995550605037),
+    (126.0, 2.8284271247461903, 1.9789706742050734, 0.198541396697251),
+    (2.0, 3.0, -1.0, 0.00015319636282513254),
+    (5000.0, 15.0, 8.0, 1.4963504309725387e-12),
+]
+
+
+@pytest.mark.parametrize(("df", "delta", "t", "expected"), NCT_REFERENCE)
+def test_noncentral_t_cdf_matches_reference_to_1e_10(
+    df: float, delta: float, t: float, expected: float
+) -> None:
+    assert dist.nct_cdf(df, delta, t) == pytest.approx(expected, abs=1e-10)

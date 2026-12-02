@@ -1,0 +1,21 @@
+# Ablazione: KTO con righe desiderabili / indesiderabili non accoppiate
+# (utile quando il feedback umano sara GOOD/BAD senza coppie).
+model_name_or_path: <checkpoint SFT selezionato>
+torch_dtype: bfloat16
+trust_remote_code: false
+dataset_path: local-data/pipeline/preference   # kto_train.jsonl
+chat_template_kwargs: {enable_thinking: false}
+beta: 0.1
+desirable_weight: 1.0
+undesirable_weight: 1.0
+max_length: 2048
+per_device_train_batch_size: 2
+gradient_accumulation_steps: 8
+learning_rate: 5.0e-6
+num_train_epochs: 1
+bf16: true
+use_peft: true
+lora_r: 16
+lora_alpha: 32
+seed: 13
+report_to: none

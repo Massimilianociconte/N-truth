@@ -1,4 +1,4 @@
-"""Gerarchia SESOI: dichiarata > prior > meta > pilot esterno/interno > Cohen.
+"""Gerarchia SESOI: dichiarata > prior > meta > studio pubblicato > pilot > Cohen.
 
 Il manuale G*Power ricorda che, quando sono disponibili informazioni
 specifiche sul problema, l'effect size va derivato da parametri pertinenti
@@ -15,6 +15,7 @@ SESOI_PRECEDENCE: tuple[SesoiSource, ...] = (
     SesoiSource.DECLARED_SESOI,
     SesoiSource.BIOLOGICAL_PRIOR,
     SesoiSource.META_ANALYSIS,
+    SesoiSource.PUBLISHED_ESTIMATE,
     SesoiSource.EXTERNAL_PILOT,
     SesoiSource.INTERNAL_PILOT,
     SesoiSource.CONVENTIONAL_COHEN,

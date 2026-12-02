@@ -36,7 +36,9 @@ def write_design_specification(specification: DesignSpecification, path: str | P
     """Scrive una specifica validata; la directory deve gia esistere."""
 
     destination = Path(path)
-    destination.write_text(dumps_design_specification(specification), encoding="utf-8")
+    destination.write_text(
+        dumps_design_specification(specification), encoding="utf-8", newline="\n"
+    )
     return destination
 
 
@@ -44,7 +46,7 @@ def write_design_compilation(compilation: DesignCompilation, path: str | Path) -
     """Scrive l'handoff strutturale e le assunzioni irrisolte."""
 
     destination = Path(path)
-    destination.write_text(dumps_design_compilation(compilation), encoding="utf-8")
+    destination.write_text(dumps_design_compilation(compilation), encoding="utf-8", newline="\n")
     return destination
 
 
@@ -70,5 +72,5 @@ def write_design_json_schema(path: str | Path) -> Path:
         indent=2,
         sort_keys=True,
     )
-    destination.write_text(payload + "\n", encoding="utf-8")
+    destination.write_text(payload + "\n", encoding="utf-8", newline="\n")
     return destination

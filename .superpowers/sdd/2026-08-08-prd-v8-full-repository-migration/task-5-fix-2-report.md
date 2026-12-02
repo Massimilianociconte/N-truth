@@ -5,7 +5,7 @@
 **COMPLETE — all eight residual P1 findings and the bounded P2 assertion defect are addressed.**
 
 - Base SHA: `94c023558e9d5ca94da63a4ce46adb05b1a0178b`
-- Worktree: `/Users/massimilianociconte/Documents/N-truth/.worktrees/prd-v8-full-20260808`
+- Worktree: `/Users/massimilianociconte/Documents/Progetti/N-truth/.worktrees/prd-v8-full-20260808`
 - Branch: `codex/prd-v8-full-migration-20260808`
 - No training, model load/download, network access, dataset access, Task 6 change, or
   external-data mutation was performed.

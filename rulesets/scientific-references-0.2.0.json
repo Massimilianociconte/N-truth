@@ -1,0 +1,146 @@
+{
+  "registry_id": "ntruth-scientific-references",
+  "version": "0.2.0",
+  "accessed_at": "2026-09-24",
+  "scientific_review_status": "candidate_pending_external_review",
+  "references": [
+    {
+      "reference_id": "R01",
+      "citation": "Lazic SE, Clarke-Williams CJ, Munafo MR. What exactly is N in cell culture and animal experiments? PLOS Biology. 2018;16(4):e2005282.",
+      "responsible_entity": "PLOS Biology and the article authors",
+      "doi": "10.1371/journal.pbio.2005282",
+      "url": "https://doi.org/10.1371/journal.pbio.2005282",
+      "license_or_terms": "CC-BY-4.0 article; verify component notices on the article page",
+      "license_evidence_url": "https://journals.plos.org/plosbiology/s/licenses-and-copyright",
+      "role": "primary empirical and conceptual reference for experimental-unit and pseudoreplication rules",
+      "usage_scope": "citation_and_rule_rationale"
+    },
+    {
+      "reference_id": "R02",
+      "citation": "NC3Rs Experimental Design Assistant. Experimental unit.",
+      "responsible_entity": "National Centre for the Replacement, Refinement and Reduction of Animals in Research (NC3Rs)",
+      "url": "https://eda.nc3rs.org.uk/index.php/experimental-design-unit",
+      "license_or_terms": "NC3Rs EDA terms; link and limited paraphrase only",
+      "license_evidence_url": "https://eda.nc3rs.org.uk/terms-conditions",
+      "role": "definition and examples of factor-relative experimental units and multiple-unit designs",
+      "usage_scope": "citation_and_non_substantial_paraphrase"
+    },
+    {
+      "reference_id": "R03",
+      "citation": "NC3Rs. The DRIVER recommendations: Improving the quality of in vitro research. 23 July 2026.",
+      "responsible_entity": "NC3Rs",
+      "url": "https://nc3rs.org.uk/news/driver-recommendations-improving-quality-vitro-research",
+      "license_or_terms": "NC3Rs website terms; no republication or implied endorsement",
+      "license_evidence_url": "https://nc3rs.org.uk/terms-and-conditions",
+      "role": "announcement and scope of the in-vitro design/reporting framework used as an external reference",
+      "usage_scope": "citation_and_non_substantial_paraphrase"
+    },
+    {
+      "reference_id": "R04",
+      "citation": "NC3Rs. DRIVER recommendations - About.",
+      "responsible_entity": "NC3Rs",
+      "url": "https://nc3rs.org.uk/3rs-resources/driver-recommendations/about",
+      "license_or_terms": "NC3Rs website terms; no republication or implied endorsement",
+      "license_evidence_url": "https://nc3rs.org.uk/terms-and-conditions",
+      "role": "official description and boundaries of DRIVER",
+      "usage_scope": "citation_and_non_substantial_paraphrase"
+    },
+    {
+      "reference_id": "R05",
+      "citation": "NC3Rs. Terms and conditions.",
+      "responsible_entity": "NC3Rs, legally represented by the Medical Research Council / UKRI as described on the page",
+      "url": "https://nc3rs.org.uk/terms-and-conditions",
+      "license_or_terms": "official website terms",
+      "license_evidence_url": "https://nc3rs.org.uk/terms-and-conditions",
+      "role": "intellectual-property, attribution and non-endorsement boundary",
+      "usage_scope": "terms_reference_only"
+    },
+    {
+      "reference_id": "R06",
+      "citation": "NC3Rs Experimental Design Assistant. Experimental design resources.",
+      "responsible_entity": "NC3Rs",
+      "url": "https://eda.nc3rs.org.uk/experimental-design",
+      "license_or_terms": "NC3Rs EDA terms; link and limited paraphrase only",
+      "license_evidence_url": "https://eda.nc3rs.org.uk/terms-conditions",
+      "role": "external graph-based design resource and terminology reference for in-vivo examples",
+      "usage_scope": "citation_and_non_substantial_paraphrase"
+    },
+    {
+      "reference_id": "R07",
+      "citation": "Lazic SE. The problem of pseudoreplication in neuroscientific studies: is it affecting your analysis? BMC Neuroscience. 2010;11:5.",
+      "responsible_entity": "BMC Neuroscience (BioMed Central) and the article author",
+      "doi": "10.1186/1471-2202-11-5",
+      "url": "https://doi.org/10.1186/1471-2202-11-5",
+      "license_or_terms": "CC-BY-2.0 article (Crossref license metadata)",
+      "license_evidence_url": "https://creativecommons.org/licenses/by/2.0/",
+      "role": "pseudoreplication consequences and analysis at the level of the unit receiving the treatment",
+      "usage_scope": "citation_and_rule_rationale"
+    },
+    {
+      "reference_id": "R08",
+      "citation": "Hurlbert SH. Pseudoreplication and the design of ecological field experiments. Ecological Monographs. 1984;54(2):187-211.",
+      "responsible_entity": "Ecological Society of America (Wiley) and the article author",
+      "doi": "10.2307/1942661",
+      "url": "https://doi.org/10.2307/1942661",
+      "license_or_terms": "publisher terms; citation only, no text reproduced",
+      "license_evidence_url": "https://onlinelibrary.wiley.com/termsAndConditions",
+      "role": "original definition of pseudoreplication",
+      "usage_scope": "citation_and_rule_rationale"
+    },
+    {
+      "reference_id": "R09",
+      "citation": "Aarts E, Verhage M, Veenvliet JV, Dolan CV, van der Sluis S. A solution to dependency: using multilevel analysis to accommodate nested data. Nature Neuroscience. 2014;17(4):491-496.",
+      "responsible_entity": "Springer Nature and the article authors",
+      "doi": "10.1038/nn.3648",
+      "url": "https://doi.org/10.1038/nn.3648",
+      "license_or_terms": "publisher terms; citation only, no text reproduced",
+      "license_evidence_url": "https://www.springernature.com/gp/researchers/text-and-data-mining",
+      "role": "type I error inflation of nested data analysed as independent",
+      "usage_scope": "citation_and_rule_rationale"
+    },
+    {
+      "reference_id": "R10",
+      "citation": "Vaux DL, Fidler F, Cumming G. Replicates and repeats - what is the difference and is it significant? EMBO Reports. 2012;13(4):291-296.",
+      "responsible_entity": "EMBO (Springer Nature) and the article authors",
+      "doi": "10.1038/embor.2012.36",
+      "url": "https://doi.org/10.1038/embor.2012.36",
+      "license_or_terms": "publisher terms; citation only, no text reproduced",
+      "license_evidence_url": "https://www.springer.com/tdm",
+      "role": "replicates within one experiment versus independent repeats (representative experiments)",
+      "usage_scope": "citation_and_rule_rationale"
+    },
+    {
+      "reference_id": "R11",
+      "citation": "Valcu M, Valcu CA. Data transformation practices in biomedical sciences. Nature Methods. 2011;8(2):104-105.",
+      "responsible_entity": "Springer Nature and the article authors",
+      "doi": "10.1038/nmeth0211-104",
+      "url": "https://doi.org/10.1038/nmeth0211-104",
+      "license_or_terms": "publisher terms; citation only, no text reproduced",
+      "license_evidence_url": "https://www.springer.com/tdm",
+      "role": "normalisation of data to within-experiment controls",
+      "usage_scope": "citation_and_rule_rationale"
+    },
+    {
+      "reference_id": "R12",
+      "citation": "Lazic SE. Experimental Design for Laboratory Biologists: Maximising Information and Improving Reproducibility. Cambridge University Press; 2016.",
+      "responsible_entity": "Cambridge University Press and the author",
+      "doi": "10.1017/9781139696647",
+      "url": "https://doi.org/10.1017/9781139696647",
+      "license_or_terms": "publisher terms; citation only, no text reproduced",
+      "license_evidence_url": "https://www.cambridge.org/about-us/rights-permissions",
+      "role": "experimental units, blocking, normalisation and repeated measures in laboratory designs",
+      "usage_scope": "citation_and_rule_rationale"
+    },
+    {
+      "reference_id": "R13",
+      "citation": "Bender R, Lange S. Adjusting for multiple testing - when and how? Journal of Clinical Epidemiology. 2001;54(4):343-349.",
+      "responsible_entity": "Elsevier and the article authors",
+      "doi": "10.1016/S0895-4356(00)00314-0",
+      "url": "https://doi.org/10.1016/S0895-4356(00)00314-0",
+      "license_or_terms": "publisher terms; citation only, no text reproduced",
+      "license_evidence_url": "https://www.elsevier.com/tdm/userlicense/1.0/",
+      "role": "family-wise error of multiple tests and when adjustment is required",
+      "usage_scope": "citation_and_rule_rationale"
+    }
+  ]
+}

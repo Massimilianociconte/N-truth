@@ -69,8 +69,20 @@ class ApplicabilityDecision:
     blocking: bool
 
 
-# Famiglie con formula chiusa valida anche con misure ripetute semplici.
-_REPEATED_SAFE: frozenset[PowerFamily] = frozenset({PowerFamily.T_PAIRED, PowerFamily.MCNEMAR})
+# Famiglie con formula chiusa valida anche con misure ripetute semplici: il paired
+# t e McNemar (due misure per unita), il signed-rank (analogo di rango del paired)
+# e le ANOVA a misure ripetute, che modellano esplicitamente la correlazione tra
+# misure (rho e epsilon dichiarati, simmetria composta, dati completi e bilanciati).
+_REPEATED_SAFE: frozenset[PowerFamily] = frozenset(
+    {
+        PowerFamily.T_PAIRED,
+        PowerFamily.MCNEMAR,
+        PowerFamily.WILCOXON_SIGNED_RANK,
+        PowerFamily.RM_ANOVA_WITHIN,
+        PowerFamily.RM_ANOVA_BETWEEN,
+        PowerFamily.RM_ANOVA_INTERACTION,
+    }
+)
 
 
 def applicability_gate(

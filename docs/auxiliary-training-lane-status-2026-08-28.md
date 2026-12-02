@@ -1,7 +1,7 @@
 # Auxiliary training lane — status report 2026-08-28
 
 > **SCOPE: LOCAL_AUXILIARY_ENGINEERING_ONLY (D1).** Questa lane vive in
-> `~/Documents/N-truth-training-lane/` (fuori dal repository) e consuma solo
+> `~/Documents/Progetti/N-truth-training-lane/` (fuori dal repository) e consuma solo
 > l'export locale `LSC-SOURCEDATA-20260825` (SourceData v2.0.3) più corpora
 > pubblici esterni licenziati. **Nessun numero di questa lane è citabile come
 > validazione N-Truth, né autorizza il training primario**, che resta
