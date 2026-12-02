@@ -130,6 +130,8 @@ export const TYPED_STATE_LABEL: Record<string, Copy> = {
   PRESENT: { it: "Presente", en: "Present" },
   ABSENT_EXPLICIT: { it: "Assente (dichiarato)", en: "Absent (stated)" },
   NOT_APPLICABLE: { it: "Non applicabile", en: "Not applicable" },
+  // Adeguatezza del disegno: N-Truth non la valuta (ADR-0018 §3).
+  NOT_ASSESSED: { it: "Non valutato", en: "Not assessed" },
   CONFLICTING: { it: "In contrasto", en: "Conflicting" },
   // Quantificatori dei conteggi
   APPROXIMATE: { it: "Circa", en: "Approximately" },

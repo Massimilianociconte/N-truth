@@ -1471,3 +1471,68 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--teal); width: 
 .paper-conclusion { color: var(--navy); font-weight: 650; }
 .paper-quote { margin: 0; padding: 6px 10px; border-left: 3px solid var(--border-strong); color: var(--navy-soft); font: 0.9rem/1.55 Georgia, "Times New Roman", serif; }
 .paper-quote cite { color: var(--ink-muted); font: 0.8rem var(--display); }
+
+/* ------------------------------------------------------------- contenimento desktop 2026-12-02
+   Su desktop la pagina non scorre e `.view > *` ha min-height: 0. Le viste che
+   scorrono per intero (strumenti, report, benvenuto) non devono quindi comprimere
+   i pannelli all'altezza della finestra: il pannello cresce con il contenuto e a
+   scorrere è la vista. */
+@media (min-width: 961px) {
+  .view-tool > *, .view-report > *, .view-welcome > * { flex: 0 0 auto; }
+  .view-welcome { overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+  /* D0: intestazione e stepper restano fissi; passo e riepilogo si dividono
+     l'altezza rimasta e scorrono ciascuno nel proprio riquadro. */
+  .view-d0 > .d0-workspace { display: flex; flex-direction: column; }
+  .view-d0 .d0-heading, .view-d0 .d0-stepper { flex: 0 0 auto; }
+  .view-d0 .d0-layout { grid-template-rows: minmax(0, 1fr); }
+}
+@media (max-width: 1100px) and (min-width: 961px) {
+  /* Una colonna: passo e riepilogo uno sotto l'altro, scorre il blocco intero. */
+  .view-d0 .d0-layout { grid-template-rows: none; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+  .view-d0 .d0-step-content, .view-d0 .d0-profile-summary { overflow: visible; }
+}
+/* Moduli degli strumenti: la colonna implicita `auto` si allargava fino all'opzione
+   più lunga di un menu e spingeva il contenuto fuori dal riquadro. */
+.tool-screen, .tool-form, .tool-results, .tool-card { grid-template-columns: minmax(0, 1fr); }
+.field-label input, .field-label select, .field-label textarea { min-width: 0; max-width: 100%; }
+/* Progetto ed Esperimenti: la griglia a 2 righe non reggeva il numero reale di
+   figli (Progetto ne ha 3 con la barra di contesto, Esperimenti 1). Colonna flex:
+   intestazioni alla loro altezza, la griglia principale prende il resto. */
+@media (min-width: 961px) {
+  .view-project, .view-experiments { display: flex; flex-direction: column; }
+  .view-project > *, .view-experiments > * { flex: 0 0 auto; }
+  .view-project > .project-grid, .view-experiments > .experiments-grid { flex: 1 1 0; min-height: 0; }
+}
+/* 961–1100 px, una colonna: i pannelli impilati tengono la loro altezza naturale
+   e scorre il blocco che li contiene (altrimenti `min-height: 0` li schiaccia). */
+@media (max-width: 1100px) and (min-width: 961px) {
+  .view-d0 .d0-step-content, .view-d0 .d0-profile-summary { min-height: auto; }
+  .project-grid, .experiments-grid { overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; align-items: start; }
+  .project-grid > *, .experiments-grid > * { height: auto; min-height: auto; overflow: visible; }
+  .project-grid .block-list, .project-grid .project-side, .project-grid [role="tabpanel"],
+  .experiments-grid .block-list, .experiments-grid [role="tabpanel"] { overflow: visible; }
+}
+/* Barra di contesto: i codici tipati vanno a capo agli underscore, non a metà parola. */
+.workspace-context-bar .plain-typed { display: inline-flex; }
+.workspace-context-bar .plain-typed-label { font-weight: 750; }
+.workspace-context-bar .tech-token { font-size: 0.68rem; overflow-wrap: break-word; word-break: normal; }
+/* Sotto i 960 px la barra laterale è una riga: senza a capo imponeva ~700 px di
+   larghezza minima a tutta la pagina. Logo e stato in alto, menu sotto. */
+@media (max-width: 960px) {
+  .sidebar { flex-wrap: wrap; row-gap: 4px; }
+  .sidebar .brand { order: 1; }
+  .sidebar-footer { order: 2; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
+  .primary-nav { order: 3; flex: 1 1 100%; min-width: 0; }
+}
+@media (max-width: 960px) {
+  /* Menu su una riga scorrevole: il contenuto resta nella prima schermata.
+     I titoli di gruppo restano per gli screen reader (aria-labelledby dei gruppi). */
+  .primary-nav { flex-wrap: nowrap; overflow-x: auto; overscroll-behavior-x: contain; gap: 4px; padding-bottom: 6px; scrollbar-width: thin; }
+  .primary-nav .nav-group-heading { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+  .primary-nav .nav-item { flex: 0 0 auto; }
+}
+@media (max-width: 960px) {
+  /* `1fr` ha minimo `auto`: la riga del menu allargava tutta la colonna. */
+  .app-shell { grid-template-columns: minmax(0, 1fr); }
+  .sidebar, .app-main { min-width: 0; }
+}

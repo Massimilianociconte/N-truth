@@ -4763,12 +4763,12 @@ function WorkspaceSummaryStrip({
       <span className="context-sep" aria-hidden="true">·</span>
       <div className="context-block">
         <span className="context-label">{it ? "Si può decidere dal testo?" : "Decidable from text?"}</span>
-        <strong>{output?.determinability.state ?? "—"}</strong>
+        <strong>{output ? <PlainTyped language={language} token={output.determinability.state} /> : "—"}</strong>
       </div>
       <span className="context-sep" aria-hidden="true">·</span>
       <div className="context-block">
         <span className="context-label">{it ? "Disegno adeguato?" : "Adequate design?"}</span>
-        <strong>{output?.design_adequacy.finding ?? "—"}</strong>
+        <strong>{output ? <PlainTyped language={language} token={output.design_adequacy.finding} /> : "—"}</strong>
       </div>
       <span className="context-sep" aria-hidden="true">·</span>
       <div className="context-block">
