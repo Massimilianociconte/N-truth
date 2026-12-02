@@ -104,7 +104,6 @@ def test_cli_missing_file(tmp_path: Path) -> None:
 @pytest.fixture
 def client() -> object:
     pytest.importorskip("fastapi")
-    pytest.importorskip("httpx")
     from fastapi.testclient import TestClient
 
     from ntruth.api.app import create_app
