@@ -7,12 +7,14 @@ richiede corpus MVP rappresentativo e prova sul Mac M5 Pro di riferimento.
 from __future__ import annotations
 
 import platform
-import resource
 import time
 from pathlib import Path
 
 import pytest
 from conftest import analyze_directory
+
+# getrusage è solo POSIX: su Windows il budget di memoria non si misura e il modulo si salta.
+resource = pytest.importorskip("resource")
 
 pytestmark = pytest.mark.performance
 
