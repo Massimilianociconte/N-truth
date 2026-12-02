@@ -10,6 +10,8 @@ import sys
 from pathlib import Path
 from types import ModuleType
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -85,6 +87,7 @@ def test_launch_skips_training_when_the_run_is_complete() -> None:
 
 
 def test_run_manifest_reads_the_yaml_config_of_mlx_lm(tmp_path: Path) -> None:
+    pytest.importorskip("yaml")  # PyYAML non è negli extra dev/api della CI.
     path = ROOT / "training" / "scripts" / "write_run_manifest.py"
     spec = importlib.util.spec_from_file_location("write_run_manifest", path)
     assert spec is not None and spec.loader is not None

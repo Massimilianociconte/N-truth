@@ -25,6 +25,8 @@ def _backend() -> Any:
     return module
 
 
+# PyYAML non è negli extra dev/api installati dalla CI: senza, il modulo si salta.
+pytest.importorskip("yaml")
 tl = _backend()
 CONFIG = tl.load_config(ROOT / "training" / "configs" / "mlx" / "fast-extract-lora-bf16.yaml")
 

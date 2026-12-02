@@ -134,6 +134,7 @@ def test_selection_folder_has_dev_files_only_and_is_reproducible(tmp_path: Path)
 
 
 def test_lane_per_variant_carries_every_silver_attribution(tmp_path: Path) -> None:
+    pytest.importorskip("yaml")  # PyYAML non è negli extra dev/api della CI.
     build = _build(tmp_path, "build-e21")
     model = tmp_path / "model"
     model.mkdir()
@@ -193,6 +194,7 @@ def test_lane_per_variant_carries_every_silver_attribution(tmp_path: Path) -> No
 def test_sweep_checkpoints_fall_on_accumulation_boundaries(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    pytest.importorskip("yaml")  # PyYAML non è negli extra dev/api della CI.
     path = ROOT / "training" / "scripts" / "sweep_fast_extract.py"
     spec = importlib.util.spec_from_file_location("sweep_fast_extract", path)
     assert spec is not None and spec.loader is not None
