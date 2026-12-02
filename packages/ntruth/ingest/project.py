@@ -160,6 +160,9 @@ class IngestResult:
 
 def _open_nofollow(path: Path) -> BinaryIO:
     """Apre in lettura rifiutando i symlink sul componente finale (TOCTOU)."""
+    if not hasattr(os, "O_NOFOLLOW") and path.is_symlink():
+        # Windows non ha O_NOFOLLOW: controllo esplicito, con una finestra TOCTOU residua.
+        raise SafetyError(f"symlink non seguito durante l'apertura: {path}")
     flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
     try:
         return os.fdopen(os.open(path, flags), "rb")
@@ -189,7 +192,8 @@ def _copy_source_exclusive(source: Path, destination: Path, *, expected_sha256: 
         shutil.copy2(source, temporary)
         if sha256_of(temporary) != expected_sha256:
             raise SafetyError("la sorgente e cambiata durante la copia")
-        with temporary.open("rb") as handle:
+        # Su Windows fsync (_commit) rifiuta un handle in sola lettura: EBADF.
+        with temporary.open("r+b") as handle:
             os.fsync(handle.fileno())
         try:
             publish_exclusive(temporary, destination)

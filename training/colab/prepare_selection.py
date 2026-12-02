@@ -69,7 +69,7 @@ def write_zip(target: Path, members: list[tuple[str, Path]]) -> None:
 def code_members(root: Path) -> list[tuple[str, Path]]:
     package = root / "packages" / "ntruth"
     members = [
-        (str(path.relative_to(root)), path)
+        (path.relative_to(root).as_posix(), path)
         for path in package.rglob("*")
         if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"
     ]
@@ -152,7 +152,7 @@ def main() -> int:
     shutil.copyfile(COLAB / "fast_extract_select_colab.ipynb", notebook)
 
     files = {
-        str(p.relative_to(target)): {"sha256": sha256(p), "bytes": p.stat().st_size}
+        p.relative_to(target).as_posix(): {"sha256": sha256(p), "bytes": p.stat().st_size}
         for p in sorted(target.rglob("*"))
         if p.is_file()
     }

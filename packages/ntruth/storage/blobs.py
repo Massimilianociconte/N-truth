@@ -102,7 +102,7 @@ class BlobStore:
         return BlobRecord(
             sha256=normalized,
             size_bytes=actual_size,
-            relative_path=str(self.relative_path(normalized)),
+            relative_path=self.relative_path(normalized).as_posix(),
         )
 
     def _put_stream(

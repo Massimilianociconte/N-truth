@@ -59,7 +59,9 @@ def main() -> None:
                 "expected_outcome": "excepted" if has_exception else "not_applicable",
             },
         ]
-    RULESET.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    RULESET.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8", newline="\n"
+    )
 
 
 if __name__ == "__main__":

@@ -4,6 +4,7 @@ import inspect
 import json
 import os
 import stat
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -16,6 +17,14 @@ from ntruth.governance.lineage import CorpusSplit
 from ntruth.schemas.core import content_checksum
 from ntruth.training.mlx_dataset import create_runtime_smoke_dataset
 from ntruth.training.records import AnnotationStatus, DatasetManifest, ManifestRecord
+
+pytestmark = pytest.mark.skipif(
+    sys.platform == "win32",
+    reason=(
+        "Il runtime MLX passa i dati per descrittori anonimi e directory sigillate (solo "
+        "POSIX); MLX gira solo su macOS."
+    ),
+)
 
 
 def _source_manifest(*, record_ids: tuple[str, ...] = ("protected-1",)) -> DatasetManifest:

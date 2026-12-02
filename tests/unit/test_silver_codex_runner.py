@@ -9,6 +9,14 @@ from pathlib import Path
 
 import pytest
 
+pytestmark = pytest.mark.skipif(
+    sys.platform == "win32",
+    reason=(
+        "Il runner Codex del silver usa fcntl per il lock (solo POSIX): strumento di "
+        "sviluppo, non del prodotto."
+    ),
+)
+
 SCRIPT = Path(__file__).resolve().parents[2] / "training/silver/annotate_codex.py"
 
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sys
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -33,6 +34,13 @@ from ntruth.training.runtime_env import (
     detect_operating_system,
     detect_unified_memory_bytes,
     probe_runtime_environment,
+)
+
+pytestmark = pytest.mark.skipif(
+    sys.platform == "win32",
+    reason=(
+        "La sonda della memoria per i budget MLX misura solo macOS e Linux; MLX gira solo su macOS."
+    ),
 )
 
 
