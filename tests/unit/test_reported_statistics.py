@@ -54,21 +54,25 @@ def test_p_equal_zero_means_below_the_last_digit() -> None:
 
 
 def test_one_tailed_context_is_accepted_only_when_declared() -> None:
-    two_tailed = check_text("t(20) = 1.80, p = .043").checks[0]
+    two_tailed = check_text("Two-sided t(20) = 1.80, p = .043").checks[0]
     assert two_tailed.status == "decision_error"
-    one_tailed = check_text("One-tailed tests were used. t(20) = 1.80, p = .043").checks[0]
+    one_tailed = check_text("Right-tailed t(20) = 1.80, p = .043").checks[0]
     assert one_tailed.status == "consistent"
     assert one_tailed.one_tailed_considered
 
 
 def test_implied_units_from_degrees_of_freedom() -> None:
-    checks = check_text("t(18) = 2.5, p = .022; F(2, 27) = 4.35, p = .023").checks
+    checks = check_text(
+        "t(18) = 2.5, p = .022; independent-groups one-way ANOVA: F(2, 27) = 4.35, p = .023"
+    ).checks
     assert checks[0].implied_n == (19, 20)
     assert checks[1].implied_n == (30,)
 
 
 def test_degrees_of_freedom_beyond_declared_units_are_flagged() -> None:
-    report = check_text("F(1, 98) = 6.20, p = 0.014; t(18) = 2.5, p = .022")
+    report = check_text(
+        "Between-subjects one-way ANOVA: F(1, 98) = 6.20, p = 0.014; t(18) = 2.5, p = .022"
+    )
     flagged = compare_with_units(report, declared_units=20, unit_label="Dam")
     assert [item.implied_min_n for item in flagged] == [100]
     assert "Dam" in flagged[0].note
@@ -93,9 +97,9 @@ def _extract(markdown: str, tmp_path):  # type: ignore[no-untyped-def]
 def test_extraction_reports_inconsistencies_and_subordinate_units(tmp_path) -> None:  # type: ignore[no-untyped-def]
     result = _extract(
         "# Methods\n\nTwenty pregnant dams were randomly assigned to vehicle or BPA "
-        "(n = 10 per group).\n\n# Results\n\nPup weight was lower, F(1, 98) = 6.20, "
+        "(n = 10 per group).\n\n# Results\n\nFor 20 dams in total, between-subjects one-way ANOVA: F(1, 98) = 6.20, "
         "p = 0.014. Licking did not differ, t(18) = 1.20, p = 0.03. Grooming: "
-        "t(18) = 2.50, p = 0.01.\n",
+        "two-sided t(18) = 2.50, p = 0.01.\n",
         tmp_path,
     )
     kinds = {process.kind: process for process in result.processes}
@@ -111,6 +115,16 @@ def test_per_group_counts_never_trigger_the_units_check(tmp_path) -> None:  # ty
     result = _extract(
         "# Methods\n\nMice were randomly assigned to vehicle or drug, 10 mice per group.\n\n"
         "# Results\n\nThe groups differed, t(18) = 2.50, p = 0.022.\n",
+        tmp_path,
+    )
+    assert all(process.kind != REPORTED_DF_EXCEEDS_UNITS for process in result.processes)
+
+
+def test_unlinked_cohort_count_does_not_accuse_a_different_analysis(tmp_path) -> None:  # type: ignore[no-untyped-def]
+    result = _extract(
+        "# Methods\n\nTwenty mice were randomly assigned to vehicle or drug.\n\n"
+        "# Results\n\nExternal cohort: independent-groups one-way ANOVA: "
+        "F(1, 98) = 6.20, p = .014.\n",
         tmp_path,
     )
     assert all(process.kind != REPORTED_DF_EXCEEDS_UNITS for process in result.processes)

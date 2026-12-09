@@ -6,11 +6,9 @@ e p. Un p riportato che nessun valore compatibile con l'arrotondamento puo
 produrre e un'incoerenza; se l'incoerenza sposta la conclusione rispetto a 0.05
 e un errore di decisione.
 
-I gradi di liberta dicono anche quante unita sono entrate nell'analisi: in un
-confronto fra due gruppi indipendenti N = df + 2, in un'ANOVA a una via
-N = df1 + df2 + 1. Se questo N supera di molto le unita allocate dichiarate
-(20 madri, df2 = 100) le unita analizzate sono subordinate: cuccioli, cellule,
-misure ripetute. E un segnale di pseudoreplicazione che il testo non dichiara.
+Per un'ANOVA semplice fra gruppi indipendenti, N = df1 + df2 + 1. I gradi
+di liberta di un F non identificano pero' il disegno, ne' provano la
+pseudoreplicazione. Il confronto richiede disegno e conteggio pertinenti.
 
 Il modulo non decide nulla sul disegno: produce controlli con evidenza e nota.
 """
@@ -19,7 +17,8 @@ from __future__ import annotations
 
 import math
 import re
-from dataclasses import dataclass, field
+from bisect import bisect_right
+from dataclasses import dataclass, field, replace
 from typing import Literal
 
 from ntruth.power.distributions import beta_inc, chi2_cdf, norm_cdf
@@ -27,6 +26,7 @@ from ntruth.power.errors import PowerComputationError
 
 TestKind = Literal["t", "F", "chi2", "r", "z"]
 CheckStatus = Literal["consistent", "inconsistent", "decision_error", "not_checkable"]
+TailEvidence = Literal["unknown", "two", "greater", "less", "ambiguous"]
 
 #: Soglia convenzionale per l'errore di decisione (statcheck usa 0.05).
 ALPHA = 0.05
@@ -64,7 +64,49 @@ _P = re.compile(
     r"[-\N{MINUS SIGN}\N{EN DASH}]\s*\d+|\d(?:[.,]\d+)?[eE][-\N{MINUS SIGN}\N{EN DASH}]\d+|"
     r"0?[.,]\d+|1(?:[.,]0+)?|0)",
 )
-_ONE_TAILED = re.compile(r"\bone[- ](?:tailed|sided)\b", re.IGNORECASE)
+_CLAUSE_END = re.compile(r"[;!?\n]|\.(?=\s|$)|\b(?:whereas|while|but)\b", re.I)
+_ONE_TAILED = re.compile(r"\bone[- ](?:tailed|sided)\b|\bunilaterale\b", re.I)
+_TWO_TAILED = re.compile(r"\btwo[- ](?:tailed|sided)\b|\bbilaterale\b|\ba due code\b", re.I)
+_RIGHT_TAILED = re.compile(
+    r"\b(?:right|upper)[- ](?:tailed|sided|tail)\b|\bcoda (?:destra|superiore)\b", re.I
+)
+_LEFT_TAILED = re.compile(
+    r"\b(?:left|lower)[- ](?:tailed|sided|tail)\b|\bcoda (?:sinistra|inferiore)\b", re.I
+)
+_NEGATION = re.compile(r"\b(?:no|not|never|neither|without|non|nessun[ao]?)\b", re.I)
+_ONE_WAY = re.compile(r"\bone[- ]way\b|\ba una via\b", re.I)
+_INDEPENDENT = re.compile(
+    r"\b(?:between[- ](?:subjects?|groups?)|independent[- ](?:groups?|samples?)|gruppi indipendenti)\b",
+    re.I,
+)
+_COMPLEX_F = re.compile(
+    r"\b(?:repeated|within|mixed|multilevel|hierarchical|welch|adjusted|ancova|multivariate|factorial|blocked|two[- ]way|interaction|random[- ]effects?|ripetut\w*|mist[oi])\b",
+    re.I,
+)
+
+
+def simple_between_anova(text: str) -> bool:
+    """Solo una dichiarazione positiva e non ambigua del disegno a una via."""
+    return bool(
+        re.search(r"\banova\b", text, re.I)
+        and _ONE_WAY.search(text)
+        and _INDEPENDENT.search(text)
+        and not (_COMPLEX_F.search(text) or _NEGATION.search(text))
+    )
+
+
+def tail_evidence(text: str) -> TailEvidence:
+    greater, less = bool(_RIGHT_TAILED.search(text)), bool(_LEFT_TAILED.search(text))
+    two, one = bool(_TWO_TAILED.search(text)), bool(_ONE_TAILED.search(text))
+    if not (greater or less or two or one):
+        return "unknown"
+    if _NEGATION.search(text) or (two and (one or greater or less)) or (greater and less):
+        return "ambiguous"
+    if greater:
+        return "greater"
+    if less:
+        return "less"
+    return "two" if two else "ambiguous"
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,6 +125,9 @@ class ReportedTest:
     end: int
     raw: str
     sample_size: int | None = None
+    tail: TailEvidence = "unknown"
+    simple_between_anova: bool = False
+    scope_span: tuple[int, int] | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -204,7 +249,34 @@ def find_reported_tests(text: str) -> list[ReportedTest]:
                     sample_size=int(groups["n"]) if groups.get("n") else None,
                 )
             )
-    return sorted(found, key=lambda item: item.start)
+    ordered = sorted(found, key=lambda item: item.start)
+    if not ordered:
+        return []
+    # Attach a declaration only to a clause containing one statistic. Decimal
+    # points are not sentence boundaries; multiple tests need explicit mapping.
+    ends = [m.end() for m in _CLAUSE_END.finditer(text)]
+    indexes = [bisect_right(ends, t.start) for t in ordered]
+    scoped: list[ReportedTest] = []
+    shared_tail_cue: dict[int, bool] = {}
+    for i, test in enumerate(ordered):
+        index = indexes[i]
+        start = ends[index - 1] if index else 0
+        stop = ends[index] if index < len(ends) else len(text)
+        if (i and indexes[i - 1] == index) or (i + 1 < len(ordered) and indexes[i + 1] == index):
+            if index not in shared_tail_cue:
+                shared_tail_cue[index] = tail_evidence(text[start:stop]) != "unknown"
+            scoped.append(replace(test, tail="ambiguous") if shared_tail_cue[index] else test)
+            continue
+        scope = text[start:stop]
+        scoped.append(
+            replace(
+                test,
+                tail=tail_evidence(scope),
+                simple_between_anova=test.kind == "F" and simple_between_anova(scope),
+                scope_span=(start, stop),
+            )
+        )
+    return scoped
 
 
 # ------------------------------------------------------------------ calcolo
@@ -239,7 +311,14 @@ def _implied_n(test: ReportedTest) -> tuple[int, ...]:
         return (int(test.df1) + 1, int(test.df1) + 2)  # appaiato o a un campione; due gruppi
     if test.kind == "r" and test.df1 is not None and float(test.df1).is_integer():
         return (int(test.df1) + 2,)
-    if test.kind == "F" and test.df1 and test.df2 and float(test.df2).is_integer():
+    if (
+        test.kind == "F"
+        and test.simple_between_anova
+        and test.df1
+        and test.df2
+        and test.df1.is_integer()
+        and test.df2.is_integer()
+    ):
         return (int(test.df1) + int(test.df2) + 1,)  # ANOVA a una via fra soggetti
     if test.kind == "chi2" and test.sample_size is not None:
         return (test.sample_size,)
@@ -268,10 +347,29 @@ def check_test(test: ReportedTest, *, one_tailed_context: bool = False) -> Consi
             test, "not_checkable", None, None, False, implied, "calcolo non stabile"
         )
 
-    two_sided = test.kind in ("t", "z", "r")
-    candidates = [(p_low, p_high, False)]
-    if two_sided and one_tailed_context:
-        candidates.append((p_low / 2.0, p_high / 2.0, True))
+    symmetric = test.kind in ("t", "z", "r")
+    tail = test.tail
+    if symmetric and (tail == "ambiguous" or (one_tailed_context and tail == "unknown")):
+        return ConsistencyCheck(
+            test,
+            "not_checkable",
+            None,
+            None,
+            False,
+            implied,
+            "Coda o direzione non attribuibile con certezza a questo test.",
+        )
+    directed = symmetric and tail in ("greater", "less")
+    if directed:
+
+        def signed_p(value: float) -> float:
+            if test.kind == "r":
+                value = max(-1.0, min(1.0, value))
+            half_p = _upper_tail(test.kind, value, test.df1, test.df2) / 2.0
+            return half_p if (value >= 0) == (tail == "greater") else 1.0 - half_p
+
+        computed = signed_p(test.statistic)
+        p_low, p_high = sorted((signed_p(test.statistic - half), signed_p(test.statistic + half)))
 
     reported = test.p_value
     rounding = 0.5 * 10 ** (-test.p_decimals) if test.p_decimals and test.p_decimals < 20 else 0.0
@@ -289,11 +387,27 @@ def check_test(test: ReportedTest, *, one_tailed_context: bool = False) -> Consi
             return hi > reported - (1e-12 if relation == ">=" else 0.0)
         return True
 
-    for lo, hi, one_tailed in candidates:
-        if compatible(lo, hi):
-            return ConsistencyCheck(
-                test, "consistent", computed, (lo, hi), one_tailed, implied, "p coerente"
-            )
+    if compatible(p_low, p_high):
+        return ConsistencyCheck(
+            test, "consistent", computed, (p_low, p_high), directed, implied, "p coerente"
+        )
+    if (
+        symmetric
+        and tail == "unknown"
+        and (
+            compatible(p_low / 2.0, p_high / 2.0)
+            or compatible(1.0 - p_high / 2.0, 1.0 - p_low / 2.0)
+        )
+    ):
+        return ConsistencyCheck(
+            test,
+            "not_checkable",
+            None,
+            None,
+            False,
+            implied,
+            "Solo una delle code sarebbe compatibile; verificare la direzione dichiarata.",
+        )
 
     reported_significant = (relation in ("<", "<=") and reported <= ALPHA) or (
         relation == "=" and reported < ALPHA
@@ -310,42 +424,28 @@ def check_test(test: ReportedTest, *, one_tailed_context: bool = False) -> Consi
     )
     if decision:
         note += "; la conclusione rispetto a 0.05 cambia"
-    return ConsistencyCheck(test, status, computed, (p_low, p_high), False, implied, note)
+    return ConsistencyCheck(test, status, computed, (p_low, p_high), directed, implied, note)
 
 
 def check_text(text: str) -> ForensicsReport:
     """Tutti i controlli di coerenza di un testo."""
 
-    one_tailed = bool(_ONE_TAILED.search(text))
-    return ForensicsReport(
-        checks=[
-            check_test(test, one_tailed_context=one_tailed) for test in find_reported_tests(text)
-        ]
-    )
+    return ForensicsReport(checks=[check_test(test) for test in find_reported_tests(text)])
 
 
 def compare_with_units(
     report: ForensicsReport, declared_units: int, unit_label: str, *, ratio: float = 1.5
 ) -> list[UnitsCheck]:
-    """Test i cui gradi di liberta implicano molte piu unita di quelle dichiarate.
-
-    Il minimo N implicito e quello del disegno piu favorevole (per t appaiato df+1).
-    Un'ANOVA con piu fattori ha df2 minore, quindi l'N implicito resta un minimo:
-    se supera ``ratio`` volte le unita dichiarate, l'analisi ha usato unita
-    subordinate o unita non dichiarate.
-    """
+    """Confronto condizionale con il totale dichiarato per la stessa analisi."""
 
     flagged: list[UnitsCheck] = []
     if declared_units <= 0:
         return flagged
     for check in report.checks:
         test = check.test
-        if test.kind == "F" and test.df2 is not None:
-            minimum = int(test.df2) + 2
-        elif check.implied_n:
-            minimum = min(check.implied_n)
-        else:
+        if not check.implied_n:
             continue
+        minimum = min(check.implied_n)
         if minimum > ratio * declared_units:
             flagged.append(
                 UnitsCheck(
@@ -354,9 +454,10 @@ def compare_with_units(
                     declared_units=declared_units,
                     unit_label=unit_label,
                     note=(
-                        f"{test.raw.strip()}: i gradi di liberta richiedono almeno {minimum} "
-                        f"osservazioni indipendenti, ma le unita dichiarate ({unit_label}) sono "
-                        f"{declared_units}. L'analisi usa unita subordinate o non dichiarate."
+                        f"{test.raw.strip()}: nel disegno semplice considerato i gradi di libertà "
+                        f"sono compatibili con almeno {minimum} osservazioni; il conteggio "
+                        f"dichiarato ({unit_label}) è {declared_units}. Verificare che coorte "
+                        "e contrasto coincidano: la discrepanza non prova pseudoreplicazione."
                     ),
                 )
             )

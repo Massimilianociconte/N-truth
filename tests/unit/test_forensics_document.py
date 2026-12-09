@@ -195,9 +195,9 @@ def test_plain_text_flattened_table(tmp_path: Path) -> None:
         "\n\n".join(
             [
                 "Statistical analysis",
-                f"Data are mean {PM} SEM; groups were compared by one-way ANOVA.",
+                f"Data are mean {PM} SEM; groups were compared by between-subjects one-way ANOVA.",
                 "Results",
-                f"Vehicle Low High mean {PM} SEM mean {PM} SEM mean {PM} SEM F(2, 9) p value",
+                f"Between-subjects one-way ANOVA: Vehicle Low High mean {PM} SEM mean {PM} SEM mean {PM} SEM F(2, 9) p value",
                 f"Latency (s) 12.1 {PM} 0.8 14.3 {PM} 0.9 15.2 {PM} 1.1 2.87 0.108 "
                 f"Distance (m) 30.2 {PM} 2.0 28.1 {PM} 2.2 29.9 {PM} 1.8 0.32 0.734",
             ]
@@ -214,15 +214,15 @@ def test_plain_text_flattened_table(tmp_path: Path) -> None:
     assert [d.location.label for d in summary] == ["Latency (s)", "Distance (m)"]
 
 
-def test_one_tailed_context_is_document_wide(tmp_path: Path) -> None:
+def test_one_tailed_context_is_not_document_wide(tmp_path: Path) -> None:
     source = tmp_path / "synthetic.txt"
     # Una coda: scipy.stats.t.sf(2.50, 14) = 0.012733332307031081.
     source.write_text(
         "All tests were one-tailed.\n\nThe effect was t(14) = 2.50, p = .013.", encoding="utf-8"
     )
     [finding] = check_document(source).statistics
-    assert finding.verdict == "CONSISTENT"
-    assert finding.check.one_tailed_considered
+    assert finding.verdict == "NOT_VERIFIABLE"
+    assert not finding.check.one_tailed_considered
 
 
 def test_markdown_caption_line_is_read(tmp_path: Path) -> None:

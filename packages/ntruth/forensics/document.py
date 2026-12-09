@@ -3,8 +3,7 @@
 ``check_document(path)`` legge il file con i parser del progetto e raccoglie:
 
 1. le statistiche t, F, chi2, r, z con p nel testo e nelle didascalie (stesso
-   ``check_test`` di ``ntruth check-stats``, contesto a una coda calcolato una
-   volta sull'intero documento);
+   ``check_test`` di ``ntruth check-stats``; la coda va attribuita al singolo test);
 2. le statistiche nelle tabelle: celle e colonne delle tabelle strutturate
    (DOCX, griglie PDF), righe di tabella appiattite nel testo dal layout PDF e
    gruppi etichettati "A: m+/-s B: m+/-s (p = x)";
@@ -52,11 +51,12 @@ from ntruth.forensics.reading import (
     table_page,
 )
 from ntruth.forensics.reported_statistics import (
-    _ONE_TAILED,
     ConsistencyCheck,
     ReportedTest,
     check_test,
     find_reported_tests,
+    simple_between_anova,
+    tail_evidence,
 )
 from ntruth.forensics.table_statistics import (
     DeclaredTest,
@@ -285,14 +285,13 @@ def check_document(
             "arrive": arrive,
         },
     )
-    one_tailed = bool(_ONE_TAILED.search(document.text))
     statistics_text = _statistics_text(document.units)
 
     for unit in document.units:
         for test in find_reported_tests(unit.text):
             report.statistics.append(
                 StatisticFinding(
-                    check_test(test, one_tailed_context=one_tailed),
+                    check_test(test),
                     _unit_location(unit, unit.source),
                     "text",
                 )
@@ -301,7 +300,7 @@ def check_document(
 
     table_texts: list[str] = []
     if tables:
-        context = _Context(document, statistics_text, integer_data, n_per_group, one_tailed)
+        context = _Context(document, statistics_text, integer_data, n_per_group)
         for table in document.tables:
             _structured_table(report, context, table)
             table_texts.append(
@@ -330,7 +329,6 @@ class _Context:
     statistics_text: str
     integer_data: bool
     n_per_group: int | None
-    one_tailed: bool
 
 
 def _statistics_text(units: list[TextUnit]) -> str:
@@ -405,8 +403,10 @@ def _summary_findings(
     row: SummaryRow,
     location: Location,
     local: str,
+    design_scope: str,
 ) -> None:
     notes: list[str] = []
+    simple_f = simple_between_anova(design_scope)
     test, test_origin = _resolve_test(local, context.statistics_text)
     dispersion, dispersion_origin = _resolve_dispersion(row, local, context.statistics_text)
     notes.append(f"dispersione: {dispersion or 'non dichiarata'} ({dispersion_origin})")
@@ -425,7 +425,7 @@ def _summary_findings(
             groups = [GroupSummary(g.label, g.mean, g.spread, explicit) for g in groups]
             n_origin = "document"
             notes.append(f"n: {explicit} per gruppo dal contesto della tabella")
-        elif row.statistic_kind == "F" and row.df1 is not None and row.df2 is not None:
+        elif row.statistic_kind == "F" and row.df1 == k - 1 and row.df2 is not None and simple_f:
             total_from_df = row.df1 + row.df2 + 1
             notes.append(f"n: N = df1 + df2 + 1 = {total_from_df}, gruppi bilanciati assunti")
         elif row.statistic_kind == "t" and k == 2 and (t_df := _t_df(row)) is not None:
@@ -445,7 +445,7 @@ def _summary_findings(
         and row.p_value
         and not row.statistic_checked
     ):
-        _row_statistic(report, row, groups, location, context.one_tailed)
+        _row_statistic(report, row, groups, location, simple_f)
 
     if test is None:
         result = DescriptiveCheck(
@@ -472,6 +472,19 @@ def _summary_findings(
             f"Non applicabile: {test.reason}; il p non si ricalcola da medie e dispersioni.",
             "Not applicable: the stated test cannot be recomputed from means and dispersions.",
         )
+    elif k == 2 and tail_evidence(row.excerpt + " " + design_scope) in (
+        "ambiguous",
+        "greater",
+        "less",
+    ):
+        # Summary means do not establish the order of the author's directional contrast.
+        result = DescriptiveCheck(
+            "summary_statistics",
+            "NOT_VERIFIABLE",
+            (),
+            "Direzione del contrasto non ricostruibile dalle sole medie.",
+            "The direction of the contrast cannot be reconstructed from group means alone.",
+        )
     elif test.family == "two_group_t" and k != 2:
         result = DescriptiveCheck(
             "summary_statistics",
@@ -488,7 +501,6 @@ def _summary_findings(
             "p_relation": row.p_relation,
             "statistic": row.statistic,
             "statistic_kind": row.statistic_kind,
-            "one_tailed_context": context.one_tailed,
         }
         if total_from_df is not None:
             result = summary_statistics_from_total(groups, total_from_df, **options)
@@ -503,7 +515,7 @@ def _row_statistic(
     row: SummaryRow,
     groups: list[GroupSummary],
     location: Location,
-    one_tailed: bool,
+    simple_f: bool,
 ) -> None:
     kind = row.statistic_kind
     note = "gradi di libertà dall'intestazione"
@@ -518,13 +530,13 @@ def _row_statistic(
         text = f"t({df}) {tail}" if df is not None else None
     else:
         df1, df2 = row.df1, row.df2
-        if df2 is None and total is not None:
+        if df2 is None and total is not None and simple_f:
             df1, df2 = len(groups) - 1, total - len(groups)
             note = "gradi di libertà dagli n per gruppo"
         text = f"F({df1}, {df2}) {tail}" if df1 is not None and df2 is not None else None
     tests = find_reported_tests(text) if text is not None else []
     if len(tests) == 1:
-        check = check_test(tests[0], one_tailed_context=one_tailed)
+        check = check_test(tests[0])
     else:
         placeholder = ReportedTest(
             kind=kind or "F",
@@ -592,7 +604,7 @@ def _structured_table(report: DocumentForensicsReport, context: _Context, table:
     for item in reading.tests:
         report.statistics.append(
             StatisticFinding(
-                check_test(item.test, one_tailed_context=context.one_tailed),
+                check_test(item.test),
                 Location("table", table=table.name, page=page, row=item.row, column=item.column),
                 item.origin,
             )
@@ -600,7 +612,7 @@ def _structured_table(report: DocumentForensicsReport, context: _Context, table:
     local = " ".join([table.caption or "", *table.columns])
     for row in reading.rows:
         location = Location("table", table=table.name, page=page, row=row.row, label=row.label)
-        _summary_findings(report, context, row, location, local)
+        _summary_findings(report, context, row, location, local, local)
 
 
 def _flattened_tables(report: DocumentForensicsReport, context: _Context) -> None:
@@ -622,7 +634,7 @@ def _flattened_tables(report: DocumentForensicsReport, context: _Context) -> Non
         local = header.text + "\n" + _local_text(context.document, position)
         for row in rows:
             location = _unit_location(unit, "table_text", row.label)
-            _summary_findings(report, context, row, location, local)
+            _summary_findings(report, context, row, location, local, header.text)
 
 
 def _labelled_groups(report: DocumentForensicsReport, context: _Context) -> None:
@@ -636,7 +648,7 @@ def _labelled_groups(report: DocumentForensicsReport, context: _Context) -> None
         local = _local_text(context.document, position)
         for row in rows:
             location = _unit_location(unit, "table_text", row.label)
-            _summary_findings(report, context, row, location, local)
+            _summary_findings(report, context, row, location, local, unit.text)
 
 
 def _percentages(report: DocumentForensicsReport, unit: TextUnit) -> None:
