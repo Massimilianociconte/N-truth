@@ -12,6 +12,7 @@ Le formule sono verificate contro il manuale G*Power 3.1 e Faul et al.
 from __future__ import annotations
 
 import math
+import sys
 from collections.abc import Callable
 from dataclasses import dataclass
 
@@ -343,13 +344,30 @@ def solve_n_chi2(w: float, df: int, alpha: float, target_power: float) -> SolveR
 
 
 def _binom_pmf(n: int, p: float) -> list[float]:
-    """PMF binomiale per ricorrenza stabile (nessun overflow da comb)."""
+    """PMF binomiale: riparte dalla moda se P(X=0) va in underflow."""
 
     probs = [0.0] * (n + 1)
-    probs[0] = (1.0 - p) ** n
-    ratio = p / (1.0 - p) if p < 1.0 else float("inf")
-    for k in range(1, n + 1):
+    if p == 1.0:
+        probs[n] = 1.0
+        return probs
+    ratio = p / (1.0 - p)
+    seed = (1.0 - p) ** n
+    if seed >= sys.float_info.min:
+        # Conserva l'aritmetica della coda esatta per i cutoff discreti ordinari.
+        start = 0
+        probs[0] = seed
+    else:
+        # Anche un seme subnormale non nullo puo aver perso quasi tutte le cifre.
+        # Dalla moda i pesi relativi non crescono e non serve una probabilita iniziale.
+        start = min(n, math.floor((n + 1) * p))
+        probs[start] = 1.0
+        for k in range(start, 0, -1):
+            probs[k - 1] = probs[k] * (k / (n - k + 1) / ratio)
+    for k in range(start + 1, n + 1):
         probs[k] = probs[k - 1] * (n - k + 1) / k * ratio
+    if seed < sys.float_info.min:
+        total = math.fsum(probs)
+        return [mass / total for mass in probs]
     return probs
 
 
