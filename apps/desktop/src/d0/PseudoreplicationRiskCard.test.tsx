@@ -92,11 +92,11 @@ describe("PseudoreplicationRiskCard", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
     render(<PseudoreplicationRiskCard rows={plateRows()} draft={draft("Plate")} language="it" />);
-    expect(screen.getByText(/24 righe da 6 unità allocate/)).toBeInTheDocument();
+    expect(screen.getByText(/24 righe da 6 unità assegnate/)).toBeInTheDocument();
     expect(fetchMock).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: /Calcola rischio/ }));
-    expect(await screen.findByRole("table", { name: "Alpha reale per ICC" })).toBeInTheDocument();
+    expect(await screen.findByRole("table", { name: "Falsi positivi reali per ICC" })).toBeInTheDocument();
     expect(screen.getByText("16,2%")).toBeInTheDocument();
     expect(screen.getByText("×3,2")).toBeInTheDocument();
     expect(screen.getByText("0,20")).toBeInTheDocument();

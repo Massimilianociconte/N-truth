@@ -193,6 +193,7 @@ def _write_model(payload: dict[str, object], path: Path) -> Path:
     path.write_text(
         json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=True),
         encoding="utf-8",
+        newline="\n",
     )
     return path
 

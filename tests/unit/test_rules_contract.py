@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 from pathlib import Path
 
@@ -16,11 +17,12 @@ from ntruth.schemas.rules import Rule, RuleFixture, RuleFixtureKind
 
 RULESET = load_ruleset()
 ROOT = Path(__file__).resolve().parents[2]
-RULESET_PATH = Path(__file__).resolve().parents[2] / "rulesets" / "ntruth-core-0.3.0.json"
+RULESET_PATH = Path(__file__).resolve().parents[2] / "rulesets" / "ntruth-core-0.4.0.json"
 EXPECTED_ALERT_CLASSES = {
     AlertClass.DESIGN_REPLICATION: {
         "GEN-001",
         "GEN-003",
+        "GEN-012",
         "GEN-005",
         "GEN-007",
         "GEN-010",
@@ -35,6 +37,8 @@ EXPECTED_ALERT_CLASSES = {
         "GEN-004",
         "GEN-008",
         "GEN-009",
+        "GEN-011",
+        "GEN-013",
         "CC-001",
         "CC-004",
         *(f"MIC-{index:03d}" for index in range(1, 7)),
@@ -46,6 +50,7 @@ EXPECTED_ALERT_CLASSES = {
     },
     AlertClass.INFERENCE_SCOPE: {
         "GEN-006",
+        "GEN-014",
         "CC-002",
         "CC-003",
         "CC-005",
@@ -115,6 +120,39 @@ def test_v03_strict_model_exception_is_versioned_without_rewriting_0_2_0() -> No
         assert rule.model_dump(exclude=unchanged) == before.model_dump(exclude=unchanged), rule_id
     # GEN-009 descrive ancora "unita sperimentale o livelli superiori": resta invariata.
     assert current["GEN-009"] == historical["GEN-009"]
+
+
+#: Regole candidate aggiunte in 0.4.0 (pseudoreplicazione e falsi positivi).
+V04_NEW_RULES = frozenset({"GEN-011", "GEN-012", "GEN-013", "GEN-014"})
+#: Regole esistenti che in 0.4.0 guadagnano solo un'eccezione (meno falsi allarmi).
+V04_CHANGED_EXCEPTIONS = {"CC-004": "model_accounts_for(Batch)"}
+
+
+def test_v04_adds_candidate_rules_without_rewriting_0_3_0() -> None:
+    """0.3.0 resta byte-identico; 0.4.0 aggiunge regole e solo eccezioni versionate."""
+    historical_path = ROOT / "rulesets" / "ntruth-core-0.3.0.json"
+    assert hashlib.sha256(historical_path.read_bytes()).hexdigest() == (
+        "f3adaee3e7d1cb45c41f3860851a6b6688c37ad3e116d49549ea770443b216e2"
+    )
+    historical = {rule.rule_id: rule for rule in load_ruleset("ntruth-core", "0.3.0").rules}
+    current = {rule.rule_id: rule for rule in load_ruleset("ntruth-core", "0.4.0").rules}
+    assert current.keys() - historical.keys() == V04_NEW_RULES
+    assert historical.keys() <= current.keys()
+    for rule_id, rule in historical.items():
+        if rule_id in V04_CHANGED_EXCEPTIONS:
+            changed = current[rule_id]
+            assert changed.version != rule.version, rule_id
+            assert set(changed.exceptions) - set(rule.exceptions) == {
+                V04_CHANGED_EXCEPTIONS[rule_id]
+            }, rule_id
+            unchanged = {"exceptions", "version", "fixtures"}
+            assert changed.model_dump(exclude=unchanged) == rule.model_dump(exclude=unchanged)
+            continue
+        assert current[rule_id] == rule, rule_id
+    for rule_id in V04_NEW_RULES:
+        rule = current[rule_id]
+        assert rule.requires_human_confirmation, rule_id
+        assert rule.message_it and rule.message_en and rule.questions, rule_id
 
 
 @pytest.mark.parametrize(
@@ -219,3 +257,19 @@ def test_declared_rule_fixture_has_the_expected_outcome(rule: Rule, fixture: Rul
     assert outcome is fixture.expected_outcome, (
         f"{fixture.id}: atteso {fixture.expected_outcome}, ottenuto {outcome}"
     )
+
+
+def test_fixture_declarations_are_reproduced_by_the_script(tmp_path: Path) -> None:
+    """Lo script che dichiara le fixture NFR-12 rigenera il ruleset corrente identico."""
+    spec = importlib.util.spec_from_file_location(
+        "declare_rule_fixtures", ROOT / "scripts" / "declare_rule_fixtures.py"
+    )
+    assert spec is not None and spec.loader is not None
+    script = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(script)
+    current = ROOT / script.RULESET
+    copy = tmp_path / current.name
+    copy.write_bytes(current.read_bytes())
+    script.RULESET = copy
+    script.main()
+    assert copy.read_bytes() == current.read_bytes()

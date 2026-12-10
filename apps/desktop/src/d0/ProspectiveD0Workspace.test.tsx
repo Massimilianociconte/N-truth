@@ -4,16 +4,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProspectiveD0Workspace } from "./ProspectiveD0Workspace";
 
 function openStep(name: string) {
-  const stepper = screen.getByRole("navigation", { name: "Passi del wizard D0" });
+  const stepper = screen.getByRole("navigation", { name: "Passi della pianificazione" });
   fireEvent.click(within(stepper).getByText(name).closest("button")!);
 }
 
 function confirmIndependence() {
-  openStep("Core Profile");
-  fireEvent.change(screen.getByRole("combobox", { name: "Indipendenza dell'assegnazione" }), {
+  openStep("Disegno");
+  fireEvent.change(screen.getByRole("combobox", { name: "Ogni unità è stata assegnata in modo indipendente?" }), {
     target: { value: "TRUE" },
   });
-  fireEvent.change(screen.getByRole("textbox", { name: /independence_mechanism/i }), {
+  fireEvent.change(screen.getByRole("textbox", { name: "Come hai garantito l’indipendenza" }), {
     target: { value: "Randomizzazione documentata dei pozzetti prima del trattamento" },
   });
 }
@@ -135,21 +135,21 @@ describe("Prospective D0 workspace", () => {
   it("constrains the bootstrap to cell cultures, one factor, two levels and one endpoint", () => {
     render(<ProspectiveD0Workspace active language="it" />);
 
-    expect(screen.getByRole("heading", { name: "Progettazione prospettica D0" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Pianifica un esperimento su piastra" })).toBeInTheDocument();
     expect(screen.getByText("Colture + piastre")).toBeInTheDocument();
     expect(screen.getByText("1 fattore")).toBeInTheDocument();
     expect(screen.getByText("2 livelli")).toBeInTheDocument();
     expect(screen.getByText("1 endpoint")).toBeInTheDocument();
 
-    openStep("Core Profile");
-    expect(screen.getByText("Bloccato dal profilo D0")).toBeInTheDocument();
-    expect(screen.getByText("Un solo endpoint primario nel D0")).toBeInTheDocument();
-    expect(screen.getByRole("combobox", { name: "Indipendenza dell'assegnazione" })).toHaveValue("UNKNOWN");
+    openStep("Disegno");
+    expect(screen.getByText("Fisso in questo modello")).toBeInTheDocument();
+    expect(screen.getByText("Un solo endpoint primario in questo modello")).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Ogni unità è stata assegnata in modo indipendente?" })).toHaveValue("UNKNOWN");
   });
 
   it("renders the Appendix O SampleSheet fields and preserves explicit missing semantics", () => {
     render(<ProspectiveD0Workspace active language="it" />);
-    openStep("SampleSheet");
+    openStep("Campioni");
 
     const sampleSheet = screen.getByRole("table", { name: "SampleSheet D0" });
     expect(within(sampleSheet).getByRole("columnheader", { name: /sample_id/ })).toBeInTheDocument();
@@ -187,16 +187,16 @@ describe("Prospective D0 workspace", () => {
 
     const status = screen.getByRole("status");
     expect(within(status).getByText("DETERMINATE")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: /Compila con verificatore D0/ }));
-    expect(await within(status).findByText("Risultato canonico API")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Esito canonico del compilatore" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Calcola con il motore locale/ }));
+    expect(await within(status).findByText("Risultato del motore locale")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Dettaglio del risultato" })).toBeInTheDocument();
 
     const fetchMock = vi.mocked(fetch);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
     const [, request] = fetchMock.mock.calls[0];
     const payload = JSON.parse(String(request?.body));
     expect(payload.rulesetId).toBe("ntruth-core");
-    expect(payload.rulesetVersion).toBe("0.3.0");
+    expect(payload.rulesetVersion).toBe("0.4.0");
     expect(payload.draft.experimentBlockId).toMatch(/^EB-D0-/);
     expect(payload.draft).toMatchObject({
       factorKind: "treatment",
@@ -218,23 +218,24 @@ describe("Prospective D0 workspace", () => {
       },
     });
 
-    const counts = screen.getByRole("table", { name: "Conteggi lifecycle scope-aware" });
+    const counts = screen.getByRole("table", { name: "Conteggi per fase" });
     expect(within(counts).getAllByText("planned_n")).toHaveLength(2);
     expect(within(counts).getAllByText("allocated_n")).toHaveLength(2);
     expect(within(counts).getAllByText("NOT_REPORTED").length).toBeGreaterThan(0);
     expect(screen.getByText("NOT_CALCULATED")).toBeInTheDocument();
 
-    expect(screen.getByRole("heading", { name: "Proof trace · GEN-001@1.1.0" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Come si arriva al risultato" })).toBeInTheDocument();
+    expect(screen.getByText(/GEN-001@1\.1\.0/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /samplesheet_invariants_valid/ }));
     expect(screen.getByText(/righe prospettiche; ID, provenienza/)).toBeInTheDocument();
-    expect(screen.getByRole("table", { name: "Unita e n canonici API" })).toHaveTextContent(
+    expect(screen.getByRole("table", { name: "Unità e n calcolati" })).toHaveTextContent(
       "EU=Well",
     );
-    expect(screen.getByRole("table", { name: "Nodi canonici API" })).toHaveTextContent(
+    expect(screen.getByRole("table", { name: "Nodi della struttura" })).toHaveTextContent(
       "Well A01",
     );
     fireEvent.click(screen.getAllByRole("button", { name: "ev-d0-test" })[0]);
-    expect(screen.getByRole("heading", { name: "Evidenza canonica sincronizzata" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Passaggio di origine" })).toBeInTheDocument();
     expect(screen.getByText("Canonical evidence from the D0 API.")).toBeInTheDocument();
   });
 
@@ -242,7 +243,7 @@ describe("Prospective D0 workspace", () => {
     const first = render(<ProspectiveD0Workspace active language="it" />);
     const firstId = screen.getByText("experiment_block_id").parentElement?.querySelector("dd")?.textContent;
     expect(firstId).toMatch(/^EB-D0-/);
-    openStep("Core Profile");
+    openStep("Disegno");
     fireEvent.change(screen.getByRole("textbox", { name: "Fattore primario" }), {
       target: { value: "Fattore revisionato" },
     });
@@ -262,12 +263,12 @@ describe("Prospective D0 workspace", () => {
     render(<ProspectiveD0Workspace active language="it" />);
     openStep("Verifica");
 
-    fireEvent.click(screen.getByRole("button", { name: /Compila con verificatore D0/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Calcola con il motore locale/ }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("API locale non raggiungibile");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Il motore locale non è raggiungibile");
     const status = screen.getByRole("status");
-    expect(within(status).getByText("Anteprima client non autorevole")).toBeInTheDocument();
-    expect(within(status).queryByText("Risultato canonico API")).not.toBeInTheDocument();
+    expect(within(status).getByText("Anteprima: controllo rapido, non definitivo")).toBeInTheDocument();
+    expect(within(status).queryByText("Risultato del motore locale")).not.toBeInTheDocument();
   });
 
   it("renders a withheld backend state as canonical even when the client preview differs", async () => {
@@ -285,16 +286,16 @@ describe("Prospective D0 workspace", () => {
     openStep("Verifica");
     expect(within(screen.getByRole("status")).getByText("DETERMINATE")).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Compila con verificatore D0/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Calcola con il motore locale/ }));
 
     const status = screen.getByRole("status");
     expect(await within(status).findByText("OUT_OF_SCOPE")).toBeInTheDocument();
-    expect(within(status).getByText("Risultato canonico API")).toBeInTheDocument();
-    const canonical = screen.getByRole("region", { name: "Esito canonico del compilatore" });
+    expect(within(status).getByText("Risultato del motore locale")).toBeInTheDocument();
+    const canonical = screen.getByRole("region", { name: "Dettaglio del risultato" });
     expect(within(canonical).getByText("WITHHELD")).toBeInTheDocument();
     expect(within(canonical).queryByText(/independent_n\(/)).not.toBeInTheDocument();
-    expect(screen.getByLabelText("Anteprima client non autorevole")).toHaveTextContent(
-      "Conclusione candidata della preview",
+    expect(screen.getByLabelText("Dettaglio dell’anteprima")).toHaveTextContent(
+      "Conclusione provvisoria",
     );
   });
 
@@ -310,9 +311,9 @@ describe("Prospective D0 workspace", () => {
     );
     render(<ProspectiveD0Workspace active language="it" />);
     openStep("Verifica");
-    fireEvent.click(screen.getByRole("button", { name: /Compila con verificatore D0/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Calcola con il motore locale/ }));
 
-    const canonicalUnits = await screen.findByRole("table", { name: "Unita e n canonici API" });
+    const canonicalUnits = await screen.findByRole("table", { name: "Unità e n calcolati" });
     expect(canonicalUnits).toHaveTextContent("EU=—");
     expect(canonicalUnits).toHaveTextContent("independent=—");
     const conditionalBranch = screen
@@ -351,14 +352,14 @@ describe("Prospective D0 workspace", () => {
     );
     render(<ProspectiveD0Workspace active language="it" />);
     openStep("Verifica");
-    fireEvent.click(screen.getByRole("button", { name: /Compila con verificatore D0/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Calcola con il motore locale/ }));
 
-    const canonicalAlerts = (await screen.findByText("Alert canonici")).closest(
+    const canonicalAlerts = (await screen.findByText("Avvisi")).closest(
       ".d0-validation-list",
     );
     expect(canonicalAlerts).toHaveTextContent("Treatment is perfectly confounded with plate.");
     const canonicalConflicts = screen
-      .getByText("Conflitti canonici trattenuti")
+      .getByText("Informazioni in contrasto (restano entrambe visibili)")
       .closest(".d0-validation-list");
     expect(canonicalConflicts).toHaveTextContent("Allocation and plate topology conflict.");
     expect(canonicalConflicts).toHaveTextContent("plate is the allocation cluster");
@@ -388,7 +389,7 @@ describe("Prospective D0 workspace", () => {
     );
     render(<ProspectiveD0Workspace active language="it" />);
     openStep("Verifica");
-    fireEvent.click(screen.getByRole("button", { name: /Compila con verificatore D0/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Calcola con il motore locale/ }));
 
     const error = await screen.findByRole("alert");
     expect(error).toHaveTextContent("prospective_d0_invalid");
@@ -405,9 +406,9 @@ describe("Prospective D0 workspace", () => {
     vi.stubGlobal("fetch", vi.fn(() => pending));
     render(<ProspectiveD0Workspace active language="it" />);
     openStep("Verifica");
-    fireEvent.click(screen.getByRole("button", { name: /Compila con verificatore D0/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Calcola con il motore locale/ }));
 
-    openStep("Core Profile");
+    openStep("Disegno");
     fireEvent.change(screen.getByRole("textbox", { name: "Fattore primario" }), {
       target: { value: "Trattamento aggiornato" },
     });
@@ -420,23 +421,23 @@ describe("Prospective D0 workspace", () => {
     await waitFor(() => expect(vi.mocked(fetch)).toHaveBeenCalledTimes(1));
     openStep("Verifica");
 
-    expect(within(screen.getByRole("status")).getByText("Anteprima client non autorevole")).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Esito canonico del compilatore" })).not.toBeInTheDocument();
+    expect(within(screen.getByRole("status")).getByText("Anteprima: controllo rapido, non definitivo")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Dettaglio del risultato" })).not.toBeInTheDocument();
   });
 
   it("derives conditional and invalid states instead of allowing a free state label", () => {
     render(<ProspectiveD0Workspace active language="it" />);
-    openStep("Core Profile");
-    fireEvent.change(screen.getByRole("combobox", { name: "Indipendenza dell'assegnazione" }), {
+    openStep("Disegno");
+    fireEvent.change(screen.getByRole("combobox", { name: "Ogni unità è stata assegnata in modo indipendente?" }), {
       target: { value: "UNKNOWN" },
     });
     openStep("Verifica");
     expect(within(screen.getByRole("status")).getByText("CONDITIONALLY_DETERMINATE")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Rami condizionali materializzati" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Due esiti possibili" })).toBeInTheDocument();
     expect(screen.getByText(/Se confermato/)).toBeInTheDocument();
-    expect(screen.getByText(/Se rifiutato/)).toBeInTheDocument();
+    expect(screen.getByText(/Se non confermato/)).toBeInTheDocument();
 
-    openStep("SampleSheet");
+    openStep("Campioni");
     const firstId = screen.getByRole("textbox", { name: "sample_id 1" });
     const secondId = screen.getByRole("textbox", { name: "sample_id 2" });
     fireEvent.change(secondId, { target: { value: (firstId as HTMLInputElement).value } });
@@ -448,7 +449,7 @@ describe("Prospective D0 workspace", () => {
   it("requires exclusion audit fields, preserves their meaning and withholds inferred lifecycle counts", async () => {
     render(<ProspectiveD0Workspace active language="it" />);
     confirmIndependence();
-    openStep("SampleSheet");
+    openStep("Campioni");
     fireEvent.change(screen.getByRole("combobox", { name: "lifecycle_status 1" }), {
       target: { value: "excluded" },
     });
@@ -456,13 +457,13 @@ describe("Prospective D0 workspace", () => {
     expect(within(screen.getByRole("status")).getByText("INVALID_GRAPH")).toBeInTheDocument();
     expect(screen.getByText("Riga 1: l'esclusione richiede fase e autore.")).toBeInTheDocument();
 
-    openStep("SampleSheet");
+    openStep("Campioni");
     fireEvent.change(screen.getByRole("textbox", { name: "exclusion_reason 1" }), {
       target: { value: "post-treatment | autore: AB | criterio: contaminazione" },
     });
     openStep("Verifica");
     expect(within(screen.getByRole("status")).getByText("DETERMINATE")).toBeInTheDocument();
-    const counts = screen.getByRole("table", { name: "Conteggi lifecycle scope-aware" });
+    const counts = screen.getByRole("table", { name: "Conteggi per fase" });
     const excludedRows = within(counts)
       .getAllByText("excluded_n")
       .map((cell) => cell.closest("tr")!);
@@ -470,8 +471,8 @@ describe("Prospective D0 workspace", () => {
     expect(within(excludedRows[1]).getByText("NOT_REPORTED")).toBeInTheDocument();
     expect(screen.getByText(/fasi successive restano NOT_REPORTED/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Compila con verificatore D0/ }));
-    await screen.findByRole("heading", { name: "Esito canonico del compilatore" });
+    fireEvent.click(screen.getByRole("button", { name: /Calcola con il motore locale/ }));
+    await screen.findByRole("heading", { name: "Dettaglio del risultato" });
     const [, request] = vi.mocked(fetch).mock.calls[0];
     const payload = JSON.parse(String(request?.body));
     expect(payload.rows[0]).toMatchObject({
@@ -485,15 +486,15 @@ describe("Prospective D0 workspace", () => {
 
   it("rejects a plate assigned to both factor levels and never counts wells as plates", () => {
     render(<ProspectiveD0Workspace active language="it" />);
-    openStep("Core Profile");
-    fireEvent.change(screen.getByRole("combobox", { name: "allocation_level" }), {
+    openStep("Disegno");
+    fireEvent.change(screen.getByRole("combobox", { name: "Unità a cui assegni il trattamento" }), {
       target: { value: "Plate" },
     });
     openStep("Verifica");
 
     expect(within(screen.getByRole("status")).getByText("INVALID_GRAPH")).toBeInTheDocument();
     expect(screen.getByText(/unità di allocazione P01 è associata a più livelli/i)).toBeInTheDocument();
-    const counts = screen.getByRole("table", { name: "Conteggi lifecycle scope-aware" });
+    const counts = screen.getByRole("table", { name: "Conteggi per fase" });
     const plannedRows = within(counts).getAllByText("planned_n").map((cell) => cell.closest("tr")!);
     expect(within(plannedRows[0]).getByText("1")).toBeInTheDocument();
     expect(within(plannedRows[1]).getByText("1")).toBeInTheDocument();
@@ -501,7 +502,7 @@ describe("Prospective D0 workspace", () => {
 
   it("counts distinct plate allocation units in a valid plate-level design", () => {
     render(<ProspectiveD0Workspace active language="it" />);
-    openStep("SampleSheet");
+    openStep("Campioni");
     fireEvent.change(screen.getByRole("textbox", { name: "plate_id 3" }), {
       target: { value: "P02" },
     });
@@ -509,7 +510,7 @@ describe("Prospective D0 workspace", () => {
       target: { value: "P02" },
     });
     confirmIndependence();
-    fireEvent.change(screen.getByRole("combobox", { name: "allocation_level" }), {
+    fireEvent.change(screen.getByRole("combobox", { name: "Unità a cui assegni il trattamento" }), {
       target: { value: "Plate" },
     });
     openStep("Verifica");
@@ -521,7 +522,7 @@ describe("Prospective D0 workspace", () => {
 
   it("withholds a contrast when either factor level has no allocation unit", () => {
     render(<ProspectiveD0Workspace active language="it" />);
-    openStep("SampleSheet");
+    openStep("Campioni");
     for (let index = 3; index <= 4; index += 1) {
       fireEvent.change(screen.getByRole("combobox", { name: `factor_level_trattamento ${index}` }), {
         target: { value: "Controllo veicolo" },
@@ -535,8 +536,8 @@ describe("Prospective D0 workspace", () => {
 
   it("never turns an unknown allocation level into an exact zero well count", () => {
     render(<ProspectiveD0Workspace active language="it" />);
-    openStep("Core Profile");
-    fireEvent.change(screen.getByRole("combobox", { name: "allocation_level" }), {
+    openStep("Disegno");
+    fireEvent.change(screen.getByRole("combobox", { name: "Unità a cui assegni il trattamento" }), {
       target: { value: "UNKNOWN" },
     });
     openStep("Verifica");
@@ -544,7 +545,7 @@ describe("Prospective D0 workspace", () => {
     expect(
       within(screen.getByRole("status")).getByText("INSUFFICIENT_INFORMATION"),
     ).toBeInTheDocument();
-    const counts = screen.getByRole("table", { name: "Conteggi lifecycle scope-aware" });
+    const counts = screen.getByRole("table", { name: "Conteggi per fase" });
     const plannedRows = within(counts)
       .getAllByText("planned_n")
       .map((cell) => cell.closest("tr")!);
@@ -557,7 +558,7 @@ describe("Prospective D0 workspace", () => {
 
   it("routes multiple or untyped timepoints out of the D0 capability boundary", () => {
     render(<ProspectiveD0Workspace active language="it" />);
-    openStep("SampleSheet");
+    openStep("Campioni");
     fireEvent.change(screen.getByRole("textbox", { name: "timepoint 2" }), {
       target: { value: "48 h" },
     });
@@ -565,7 +566,7 @@ describe("Prospective D0 workspace", () => {
     expect(within(screen.getByRole("status")).getByText("OUT_OF_SCOPE")).toBeInTheDocument();
     expect(screen.getByText("Il profilo D0 accetta un solo timepoint esplicito.")).toBeInTheDocument();
 
-    openStep("SampleSheet");
+    openStep("Campioni");
     for (let index = 1; index <= 4; index += 1) {
       fireEvent.change(screen.getByRole("textbox", { name: `timepoint ${index}` }), {
         target: { value: "24" },
@@ -578,7 +579,7 @@ describe("Prospective D0 workspace", () => {
 
   it("adds nullable source and preparation cells as blanks, never placeholders", () => {
     render(<ProspectiveD0Workspace active language="it" />);
-    openStep("SampleSheet");
+    openStep("Campioni");
     fireEvent.click(screen.getByRole("button", { name: /Aggiungi riga/ }));
 
     expect(screen.getByRole("textbox", { name: "source_id 5" })).toHaveValue("");

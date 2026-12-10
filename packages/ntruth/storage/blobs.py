@@ -10,6 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO
 
+from ntruth.fs_portable import publish_exclusive
+
 
 class BlobStoreError(RuntimeError):
     """Errore base dello store locale."""
@@ -100,7 +102,7 @@ class BlobStore:
         return BlobRecord(
             sha256=normalized,
             size_bytes=actual_size,
-            relative_path=str(self.relative_path(normalized)),
+            relative_path=self.relative_path(normalized).as_posix(),
         )
 
     def _put_stream(
@@ -145,7 +147,7 @@ class BlobStore:
             try:
                 # Il link atomico pubblica il blob soltanto quando il contenuto e
                 # completo e fsyncato. Non sovrascrive mai un digest esistente.
-                os.link(temporary, target)
+                publish_exclusive(temporary, target)
             except FileExistsError:
                 record = self.verify(checksum, expected_size=size_bytes)
                 return BlobWriteResult(record=record, deduplicated=True)

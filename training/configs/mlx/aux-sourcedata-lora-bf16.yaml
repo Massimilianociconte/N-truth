@@ -1,0 +1,52 @@
+# Confronto ausiliario MiniCPM5-2B contro ModernBERT-bio (lane ausiliaria, SourceData v2.0.3).
+#
+# Scopo: superare, sullo stesso test e con la stessa metrica (micro-F1 seqeval sulle
+# parole), il classificatore della lane: entita 0.8207 (singolo) / 0.8222 (ensemble),
+# ruoli 0.7966. Ambito LOCAL_AUXILIARY_ENGINEERING_ONLY: mai validazione N-Truth,
+# nessuna redistribuzione di pesi o record derivati.
+#
+# Prerequisiti:
+#   1. export legato alla chiusura di licenza della lane (volume con
+#      training_ready/entity_roles_sourcedata/v2.0.3) e conferma del proprietario
+#      che la chiusura copre anche questo modello;
+#   2. uv run python training/scripts/export_sourcedata_generative.py \
+#        --data-dir <export> --out local-data/aux-sourcedata/chat \
+#        --licence-closure-id LSC-SOURCEDATA-20260825
+#
+# Esecuzione: uv run python -m mlx_lm lora -c training/configs/mlx/aux-sourcedata-lora-bf16.yaml
+# Selezione: F1 sulla validation con eval_sourcedata_generative.py sui checkpoint salvati
+# (mai sul test); il test si usa una volta, sul checkpoint scelto.
+#
+# In mlx-lm iters conta i micro-batch (circa 7 500 per epoca a batch 8); lo scheduler
+# avanza per aggiornamento dell'ottimizzatore: 15 000 / 2 = 7 500 aggiornamenti, 2 epoche.
+# Stime (da misurare): circa 25 milioni di token per epoca; a 1 000-1 500 token/s
+# servono 5-7 ore per epoca; picco di memoria atteso 9-12 GB a batch 8.
+model: models/local/minicpm5-2b-bf16
+train: true
+data: local-data/aux-sourcedata/chat
+adapter_path: local-data/aux-sourcedata/runs/lora-bf16-r32-all/adapter
+fine_tune_type: lora
+optimizer: adamw
+mask_prompt: true
+num_layers: -1
+batch_size: 8
+grad_accumulation_steps: 2
+iters: 15000
+learning_rate: 1.0e-4
+lr_schedule:
+  name: cosine_decay
+  warmup: 225
+  warmup_init: 1.0e-7
+  arguments: [1.0e-4, 7500, 1.0e-5]
+lora_parameters:
+  rank: 32
+  # In MLX scale moltiplica direttamente BA (alpha/rank in PEFT): 2.0 = alpha 64 con rank 32.
+  scale: 2.0
+  dropout: 0.05
+max_seq_length: 1024
+grad_checkpoint: true
+steps_per_report: 50
+steps_per_eval: 1000
+val_batches: 50
+save_every: 1000
+seed: 13

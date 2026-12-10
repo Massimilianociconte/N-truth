@@ -94,7 +94,7 @@ describe("PlanExecutionPanel", () => {
     expect(screen.getByText("Sola lettura")).toBeInTheDocument();
     expect(screen.getByText(/Copia del piano/)).toBeInTheDocument();
     expect(
-      screen.getByText(/aggiornamenti di lifecycle devono essere accompagnati da eventi/i),
+      screen.getByText(/registra anche l’evento che lo spiega/i),
     ).toBeInTheDocument();
   });
 

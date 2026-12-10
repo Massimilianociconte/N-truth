@@ -91,3 +91,18 @@ jobs:
       - name: V6 split and facsimile invariant gate
         run: uv run pytest -m invariant --disable-warnings
       - run: uv run pytest -m "not performance"
+
+  windows-portability:
+    runs-on: windows-latest
+    # Primo job Windows: informativo finche la suite non e verificata verde su
+    # questo sistema. Mostra le regressioni di portabilita (fine riga, percorsi,
+    # file bloccati, moduli solo POSIX) senza bloccare le altre verifiche.
+    continue-on-error: true
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@6b9c6063abd6010835644d4c2e1bef4cf5cd0fca # v6.0
+      - run: uv sync --extra dev --extra api --locked
+      - name: V6 split and facsimile invariant gate
+        run: uv run pytest -m invariant --disable-warnings
+      - run: uv run pytest -m "not performance" --disable-warnings

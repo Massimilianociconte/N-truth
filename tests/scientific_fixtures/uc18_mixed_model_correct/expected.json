@@ -1,0 +1,30 @@
+{
+  "id": "UC18",
+  "description": "Controllo negativo: modello misto con intercetto casuale per l'unita di applicazione, nessun falso allarme di pseudoreplicazione.",
+  "factor": "treatment",
+  "expect": {
+    "allocation_unit_candidate": "Animal",
+    "experimental_unit": null,
+    "observational_unit": "Cell",
+    "analytical_unit": "Cell",
+    "n_declared": null,
+    "n_observational": 480,
+    "n_independent": null,
+    "inferability": "requires_confirmation",
+    "risk": "insufficient_information",
+    "alerts_include": [
+      "GEN-010"
+    ],
+    "alerts_exclude": [
+      "GEN-011",
+      "ANI-004",
+      "GEN-014",
+      "GEN-012",
+      "GEN-013"
+    ],
+    "abstained": true,
+    "unresolved_conflicts": 0,
+    "n_allocated": 12
+  },
+  "prd_reference": "Revisione esperta pseudoreplicazione 2026-09-24 (Lazic 2010, 2016; Lazic et al. 2018)"
+}

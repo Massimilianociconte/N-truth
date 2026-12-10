@@ -2,7 +2,7 @@
   "benchmark": {
     "result": {
       "benchmark_id": "m5-pro-24g-20260802T001851Z-8b5f4917f7",
-      "budget_path": "/Users/massimilianociconte/Documents/N-truth/benchmarks/runtime/m5-pro-24g-20260802T001851Z-8b5f4917f7.budget.json",
+      "budget_path": "/Users/massimilianociconte/Documents/Progetti/N-truth/benchmarks/runtime/m5-pro-24g-20260802T001851Z-8b5f4917f7.budget.json",
       "identity": {
         "benchmark_id": "m5-pro-24g-20260802T001851Z-8b5f4917f7",
         "machine_model": "Mac17,9",
@@ -13,7 +13,7 @@
         "unified_memory_bytes": 25769803776
       },
       "observation_count": 2,
-      "report_path": "/Users/massimilianociconte/Documents/N-truth/benchmarks/runtime/m5-pro-24g-20260802T001851Z-8b5f4917f7.protocol.json",
+      "report_path": "/Users/massimilianociconte/Documents/Progetti/N-truth/benchmarks/runtime/m5-pro-24g-20260802T001851Z-8b5f4917f7.protocol.json",
       "stage_count": 2
     },
     "result_type": "dict"

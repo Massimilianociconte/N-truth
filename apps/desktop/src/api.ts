@@ -1856,7 +1856,7 @@ export interface ProspectiveD0CompilePayload {
 // Unico ruleset accettato dal compiler D0 (ntruth.rules.loader): una versione
 // stale viene rifiutata con 422 prospective_ruleset_not_allowed.
 export const D0_RULESET_ID = "ntruth-core" as const;
-export const D0_RULESET_VERSION = "0.3.0" as const;
+export const D0_RULESET_VERSION = "0.4.0" as const;
 // Versione di GEN-001 riprodotta dalla preview client (non autorevole).
 export const D0_PREVIEW_RULE = "GEN-001@1.1.0" as const;
 

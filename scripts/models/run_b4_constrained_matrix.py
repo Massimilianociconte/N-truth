@@ -541,6 +541,7 @@ def run_matrix(
 
 
 def main() -> int:
+    global OUT, PROFILE
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--stage",
@@ -558,6 +559,18 @@ def main() -> int:
         help="Comma-separated subset of A,B,C,D",
     )
     parser.add_argument("--limit", type=int, default=None)
+    parser.add_argument(
+        "--profile",
+        type=Path,
+        default=PROFILE,
+        help="Profilo del modello (default: Granite legacy, per la serie storica).",
+    )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=OUT,
+        help="Cartella dei risultati; un modello diverso non deve sovrascrivere l'altro.",
+    )
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--temperature", type=float, default=0.0)
     parser.add_argument("--audit-only", action="store_true")
@@ -567,6 +580,7 @@ def main() -> int:
         help="Esegue i 4 stage in sequenza (A→D per ciascuno).",
     )
     args = parser.parse_args()
+    OUT, PROFILE = args.out.resolve(), args.profile.resolve()
     conditions = [c.strip().upper() for c in args.conditions.split(",") if c.strip()]
     for c in conditions:
         if c not in CONDITIONS:

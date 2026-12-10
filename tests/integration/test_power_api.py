@@ -166,3 +166,46 @@ def test_pseudoreplication_risk_without_icc_never_assumes_zero(client) -> None:
 def test_pseudoreplication_risk_rejects_incoherent_structure(client, payload) -> None:
     response = client.post("/v1/power/pseudoreplication-risk", json=payload)
     assert response.status_code == 422
+
+
+def test_subsampling_plan_reports_floor_and_rows(client) -> None:
+    response = client.post(
+        "/v1/power/subsampling",
+        json={"effect_size_d": 0.5, "icc": 0.1, "cost_per_unit": 100, "cost_per_observation": 2},
+    )
+    assert response.status_code == 200
+    plan = response.json()["subsampling_plan"]
+    assert plan["units_floor_per_group"] == 8
+    assert plan["cheapest_obs_per_unit"] == 20
+    assert {row["obs_per_unit"]: row["units_per_group"] for row in plan["rows"]}[10] == 13
+
+
+def test_subsampling_plan_rejects_half_declared_costs(client) -> None:
+    response = client.post(
+        "/v1/power/subsampling", json={"effect_size_d": 0.5, "icc": 0.1, "cost_per_unit": 100}
+    )
+    assert response.status_code == 422
+
+
+@pytest.mark.parametrize(
+    ("path", "payload"),
+    [
+        ("/v1/power/subsampling", {"effect_size_d": 0.5, "icc": 0.1, "alpha": 5e-324}),
+        ("/v1/power/plan", dict(POWER_PAYLOAD, alpha=1e-300)),
+        ("/v1/power/plan", dict(POWER_PAYLOAD, cohen_d=5282.0)),
+        ("/v1/power/plan", dict(POWER_PAYLOAD, allocation_ratio=7744.0)),
+    ],
+    ids=["subsampling-alpha", "plan-alpha", "plan-effect", "plan-ratio"],
+)
+def test_numerically_infeasible_inputs_are_client_errors(client, path, payload) -> None:
+    # Prima del fuzz 2026-09-26 questi input producevano 500 o minuti di calcolo.
+    response = client.post(path, json=payload)
+    assert response.status_code in {409, 422}, response.text
+
+
+def test_power_rounded_to_one_is_a_valid_response(client) -> None:
+    response = client.post(
+        "/v1/power/subsampling",
+        json={"effect_size_d": 10, "icc": 0.5, "alpha": 0.5, "target_power": 0.5},
+    )
+    assert response.status_code == 200, response.text

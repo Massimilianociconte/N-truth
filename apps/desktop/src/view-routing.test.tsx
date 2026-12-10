@@ -22,7 +22,7 @@ describe("view routing", () => {
     const voices: Array<[string, string]> = [
       ["Progetto", "Progetto"],
       ["Esperimenti", "Blocchi sperimentali"],
-      ["Elicitazione", "Questioni rilevate"],
+      ["Domande aperte", "Punti da chiarire"],
       ["Grafo", "Grafo del disegno sperimentale"],
       ["Documenti", "Evidenza"],
       ["Correzioni", "Correzione umana"],
@@ -46,7 +46,7 @@ describe("view routing", () => {
     const targets: Array<[string, string]> = [
       ["Progetto", "project-heading"],
       ["Esperimenti", "blocks-heading"],
-      ["Elicitazione", "issues-heading"],
+      ["Domande aperte", "issues-heading"],
       ["Grafo", "graph-heading"],
       ["Documenti", "evidence-heading"],
       ["Correzioni", "correction-heading"],
@@ -61,7 +61,7 @@ describe("view routing", () => {
   it("announces views via native headings, with live regions only for toasts", () => {
     render(<App />);
     enterSyntheticDemo();
-    for (const voice of ["Progetto", "Esperimenti", "Elicitazione", "Grafo", "Documenti", "Correzioni", "Esporta"]) {
+    for (const voice of ["Progetto", "Esperimenti", "Domande aperte", "Grafo", "Documenti", "Correzioni", "Esporta"]) {
       fireEvent.click(screen.getByRole("button", { name: voice }));
     }
     const live = document.querySelectorAll('[aria-live="assertive"], [role="alert"]');
@@ -101,7 +101,7 @@ describe("view routing", () => {
     fireEvent.click(screen.getByRole("button", { name: "Esperimenti" }));
     expect(screen.getByRole("tablist", { name: "Sezioni del blocco in revisione" })).toBeInTheDocument();
     expect(within(screen.getByRole("tabpanel")).queryByTestId("axis-design-adequacy")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "Methods e handoff" }));
+    fireEvent.click(screen.getByRole("tab", { name: "Metodi e statistico" }));
     const panel = screen.getByRole("tabpanel");
     expect(within(panel).getByTestId("axis-design-adequacy")).toBeInTheDocument();
     expect(within(panel).queryByTestId("axis-determinability")).not.toBeInTheDocument();
@@ -110,7 +110,7 @@ describe("view routing", () => {
   it("never renders color-only states or ready-state vocabulary", () => {
     render(<App />);
     enterSyntheticDemo();
-    for (const voice of ["Progetto", "Esperimenti", "Elicitazione", "Esporta"]) {
+    for (const voice of ["Progetto", "Esperimenti", "Domande aperte", "Esporta"]) {
       fireEvent.click(screen.getByRole("button", { name: voice }));
     }
     expect(screen.queryByText("Pronto")).not.toBeInTheDocument();
@@ -120,8 +120,8 @@ describe("view routing", () => {
 
   it("keeps the D0 wizard as its own pre-project screen", () => {
     render(<App />);
-    fireEvent.click(screen.getByRole("button", { name: "Progettazione D0" }));
-    expect(screen.getByRole("heading", { name: "Progettazione prospettica D0" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Piano sperimentale" }));
+    expect(screen.getByRole("heading", { name: "Pianifica un esperimento su piastra" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: /Chiarisci il disegno/ })).not.toBeInTheDocument();
   });
 
@@ -239,7 +239,7 @@ describe("scroll containment", () => {
     render(<App />);
     enterSyntheticDemo();
     fireEvent.click(screen.getByRole("button", { name: "Grafo" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Abilita canvas esteso sperimentale" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Attiva la tela libera sperimentale" }));
     expect(screen.getByRole("group", { name: /Grafo con \d+ nodi/ })).toBeInTheDocument();
   });
 });

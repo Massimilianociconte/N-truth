@@ -174,7 +174,7 @@ uv run ntruth-api
 
 Aprire `http://127.0.0.1:8765/app/`, completare i quattro passi D0 e usare
 **Compila con verificatore D0**. Il client invia il contratto a
-`POST /v1/prospective/d0/compile` con `ntruth-core@0.3.0`; stato, capability,
+`POST /v1/prospective/d0/compile` con `ntruth-core@0.4.0`; stato, capability,
 hard-verifier e readiness mostrati come canonici provengono dalla risposta Python.
 La API rifiuta body oltre 8 MiB, piu di 10.000 righe e oltre 64 campi extra per
 riga. Le sessioni prospettiche sono effimere nella memoria del processo.

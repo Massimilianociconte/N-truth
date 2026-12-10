@@ -20,6 +20,7 @@ import type {
   PlanExecutionTriState,
 } from "./planExecutionTypes";
 import type { D0DesignDraft, D0Language, SampleSheetRow } from "./types";
+import { TechToken } from "../plainLanguage";
 
 const DEVIATION_CATEGORIES: PlanExecutionDeviationCategory[] = [
   "design_change",
@@ -238,8 +239,8 @@ export function PlanExecutionPanel({
   const [finalSampleSheetNote, setFinalSampleSheetNote] = useState(
     text(
       language,
-      "Gli aggiornamenti di lifecycle del final sample sheet devono essere accompagnati da eventi tipizzati (esclusioni, perdite, pooling, sostituzioni, cambi di trattamento).",
-      "Final sample sheet lifecycle updates must be accompanied by typed events (exclusions, losses, pooling, substitutions, treatment changes).",
+      "Ogni cambio di stato nel sample sheet finale è spiegato da un evento registrato (esclusione, perdita, pool, sostituzione o cambio di trattamento).",
+      "Every status change in the final sample sheet is explained by a recorded event (exclusion, loss, pool, replacement or treatment change).",
     ),
   );
   const [submitting, setSubmitting] = useState(false);
@@ -394,7 +395,6 @@ export function PlanExecutionPanel({
     >
       <div className="d0-subheading">
         <div>
-          <span className="eyebrow">ADR-0009 · plan vs execution</span>
           <h3 id="plan-execution-heading">
             {text(language, "Piano vs esecuzione", "Plan vs execution")}
           </h3>
@@ -415,17 +415,17 @@ export function PlanExecutionPanel({
       <p className="d0-instruction">
         {text(
           language,
-          "Il sample sheet finale non ricostruisce da solo il disegno originario. Registra deviazioni tipizzate rispetto al piano compilato.",
-          "The final sample sheet alone does not reconstruct the original design. Record typed deviations against the compiled plan.",
+          "Il sample sheet finale da solo non dice com’era il piano. Annota qui cosa è cambiato rispetto al piano: deviazioni, sostituzioni, esclusioni, pool, campioni persi, cambi di trattamento.",
+          "The final sample sheet alone does not show what the plan was. Record here what changed from the plan: deviations, replacements, exclusions, pools, lost samples, treatment changes.",
         )}
       </p>
 
       {expanded && (
         <>
           <label className="d0-wide">
-            <span className="eyebrow">project_dir</span>
+            <span>{text(language, "Cartella del progetto", "Project folder")} <TechToken>project_dir</TechToken></span>
             <input
-              aria-label="project_dir"
+              aria-label={text(language, "Cartella del progetto", "Project folder")}
               value={projectDir}
               onChange={(event) => setProjectDir(event.target.value)}
             />
@@ -435,26 +435,24 @@ export function PlanExecutionPanel({
             <div className="d0-plan-exec-card" data-testid="planned-design">
               <div className="d0-subheading">
                 <div>
-                  <span className="eyebrow">planned</span>
                   <h4>{text(language, "Disegno pianificato", "Planned design")}</h4>
                 </div>
                 <span className="d0-fixed-badge">{text(language, "Sola lettura", "Read only")}</span>
               </div>
               <dl className="d0-plan-exec-dl">
-                <div><dt>experiment_block_id</dt><dd>{plannedDesign.experimentBlockId}</dd></div>
-                <div><dt>question</dt><dd>{plannedDesign.question}</dd></div>
-                <div><dt>factor</dt><dd>{plannedDesign.factorName}: {plannedDesign.levelA} vs {plannedDesign.levelB}</dd></div>
-                <div><dt>endpoint</dt><dd>{plannedDesign.endpointId}</dd></div>
-                <div><dt>allocation_level</dt><dd>{plannedDesign.allocationLevel}</dd></div>
-                <div><dt>independently_assigned</dt><dd>{plannedDesign.independentlyAssigned}</dd></div>
-                <div><dt>samples</dt><dd>{rows.length}</dd></div>
+                <div><dt>{text(language, "Codice dell’esperimento", "Experiment ID")}</dt><dd><code>{plannedDesign.experimentBlockId}</code></dd></div>
+                <div><dt>{text(language, "Domanda", "Question")}</dt><dd>{plannedDesign.question}</dd></div>
+                <div><dt>{text(language, "Fattore", "Factor")}</dt><dd>{plannedDesign.factorName}: {plannedDesign.levelA} vs {plannedDesign.levelB}</dd></div>
+                <div><dt>Endpoint</dt><dd>{plannedDesign.endpointId}</dd></div>
+                <div><dt>{text(language, "Unità a cui assegni il trattamento", "Unit you assign the treatment to")}</dt><dd>{plannedDesign.allocationLevel}</dd></div>
+                <div><dt>{text(language, "Assegnazione indipendente", "Assigned independently")}</dt><dd><code>{plannedDesign.independentlyAssigned}</code></dd></div>
+                <div><dt>{text(language, "Campioni", "Samples")}</dt><dd>{rows.length}</dd></div>
               </dl>
             </div>
 
             <div className="d0-plan-exec-card" data-testid="executed-design">
               <div className="d0-subheading">
                 <div>
-                  <span className="eyebrow">executed</span>
                   <h4>{text(language, "Disegno eseguito", "Executed design")}</h4>
                 </div>
                 <span className="d0-derived-label">
@@ -463,7 +461,7 @@ export function PlanExecutionPanel({
               </div>
               <div className="d0-field-grid">
                 <label>
-                  <span className="eyebrow">title</span>
+                  <span>{text(language, "Titolo eseguito", "Executed title")} <TechToken>title</TechToken></span>
                   <input
                     aria-label={text(language, "Titolo eseguito", "Executed title")}
                     value={executedDesign.title}
@@ -471,7 +469,7 @@ export function PlanExecutionPanel({
                   />
                 </label>
                 <label>
-                  <span className="eyebrow">question</span>
+                  <span>{text(language, "Domanda eseguita", "Executed question")} <TechToken>question</TechToken></span>
                   <input
                     aria-label={text(language, "Domanda eseguita", "Executed question")}
                     value={executedDesign.question}
@@ -479,7 +477,7 @@ export function PlanExecutionPanel({
                   />
                 </label>
                 <label>
-                  <span className="eyebrow">factorName</span>
+                  <span>{text(language, "Fattore eseguito", "Executed factor")} <TechToken>factorName</TechToken></span>
                   <input
                     aria-label={text(language, "Fattore eseguito", "Executed factor")}
                     value={executedDesign.factorName}
@@ -487,7 +485,7 @@ export function PlanExecutionPanel({
                   />
                 </label>
                 <label>
-                  <span className="eyebrow">endpointId</span>
+                  <span>{text(language, "Endpoint eseguito", "Executed endpoint")} <TechToken>endpointId</TechToken></span>
                   <input
                     aria-label={text(language, "Endpoint eseguito", "Executed endpoint")}
                     value={executedDesign.endpointId}
@@ -498,7 +496,7 @@ export function PlanExecutionPanel({
               <p className="muted">
                 {text(
                   language,
-                  "Se il disegno eseguito differisce dal piano serve almeno una deviation documentata.",
+                  "Se il disegno eseguito è diverso dal piano, documenta almeno una deviazione.",
                   "If the executed design differs from the plan, at least one documented deviation is required.",
                 )}
               </p>
@@ -523,9 +521,9 @@ export function PlanExecutionPanel({
             {deviations.map((item, index) => (
               <div key={item.deviationId} className="d0-plan-exec-event">
                 <label>
-                  <span className="eyebrow">category</span>
+                  <span>{text(language, "Tipo di deviazione", "Kind of deviation")} <TechToken>category</TechToken></span>
                   <select
-                    aria-label={`${text(language, "Categoria deviazione", "Deviation category")} ${index + 1}`}
+                    aria-label={`${text(language, "Tipo di deviazione", "Kind of deviation")} ${index + 1}`}
                     value={item.category}
                     onChange={(event) =>
                       setDeviations((current) =>
@@ -543,9 +541,9 @@ export function PlanExecutionPanel({
                   </select>
                 </label>
                 <label className="d0-wide">
-                  <span className="eyebrow">description</span>
+                  <span>{text(language, "Cosa è cambiato rispetto al piano", "What changed from the plan")} <TechToken>description</TechToken></span>
                   <input
-                    aria-label={`${text(language, "Descrizione deviazione", "Deviation description")} ${index + 1}`}
+                    aria-label={`${text(language, "Cosa è cambiato rispetto al piano", "What changed from the plan")} ${index + 1}`}
                     value={item.description}
                     onChange={(event) =>
                       setDeviations((current) =>
@@ -586,9 +584,9 @@ export function PlanExecutionPanel({
             {substitutions.map((item, index) => (
               <div key={item.substitutionId} className="d0-plan-exec-event">
                 <label>
-                  <span className="eyebrow">planned_sample_id</span>
+                  <span>{text(language, "Campione previsto", "Planned sample")} <TechToken>planned_sample_id</TechToken></span>
                   <input
-                    aria-label={`${text(language, "Sample pianificato", "Planned sample")} ${index + 1}`}
+                    aria-label={`${text(language, "Campione previsto", "Planned sample")} ${index + 1}`}
                     value={item.plannedSampleId}
                     onChange={(event) =>
                       setSubstitutions((current) =>
@@ -600,9 +598,9 @@ export function PlanExecutionPanel({
                   />
                 </label>
                 <label>
-                  <span className="eyebrow">substitute_sample_id</span>
+                  <span>{text(language, "Campione che lo sostituisce", "Replacement sample")} <TechToken>substitute_sample_id</TechToken></span>
                   <input
-                    aria-label={`${text(language, "Sample sostituto", "Substitute sample")} ${index + 1}`}
+                    aria-label={`${text(language, "Campione che lo sostituisce", "Replacement sample")} ${index + 1}`}
                     value={item.substituteSampleId}
                     onChange={(event) =>
                       setSubstitutions((current) =>
@@ -614,9 +612,9 @@ export function PlanExecutionPanel({
                   />
                 </label>
                 <label className="d0-wide">
-                  <span className="eyebrow">reason</span>
+                  <span>{text(language, "Perché è stato sostituito", "Why it was replaced")} <TechToken>reason</TechToken></span>
                   <input
-                    aria-label={`${text(language, "Motivo sostituzione", "Substitution reason")} ${index + 1}`}
+                    aria-label={`${text(language, "Perché è stato sostituito", "Why it was replaced")} ${index + 1}`}
                     value={item.reason}
                     onChange={(event) =>
                       setSubstitutions((current) =>
@@ -659,9 +657,9 @@ export function PlanExecutionPanel({
             {exclusions.map((item, index) => (
               <div key={item.exclusionId} className="d0-plan-exec-event">
                 <label>
-                  <span className="eyebrow">sample_id</span>
+                  <span>{text(language, "Campione escluso", "Excluded sample")} <TechToken>sample_id</TechToken></span>
                   <input
-                    aria-label={`${text(language, "Sample escluso", "Excluded sample")} ${index + 1}`}
+                    aria-label={`${text(language, "Campione escluso", "Excluded sample")} ${index + 1}`}
                     value={item.sampleId}
                     onChange={(event) =>
                       setExclusions((current) =>
@@ -673,9 +671,9 @@ export function PlanExecutionPanel({
                   />
                 </label>
                 <label>
-                  <span className="eyebrow">phase</span>
+                  <span>{text(language, "Quando è stato escluso", "When it was excluded")} <TechToken>phase</TechToken></span>
                   <select
-                    aria-label={`${text(language, "Fase esclusione", "Exclusion phase")} ${index + 1}`}
+                    aria-label={`${text(language, "Quando è stato escluso", "When it was excluded")} ${index + 1}`}
                     value={item.phase}
                     onChange={(event) =>
                       setExclusions((current) =>
@@ -693,9 +691,9 @@ export function PlanExecutionPanel({
                   </select>
                 </label>
                 <label>
-                  <span className="eyebrow">prespecified</span>
+                  <span>{text(language, "Regola decisa prima dell’esperimento?", "Rule set before the experiment?")} <TechToken>prespecified</TechToken></span>
                   <select
-                    aria-label={`${text(language, "Prespecificata", "Prespecified")} ${index + 1}`}
+                    aria-label={`${text(language, "Regola decisa prima dell’esperimento?", "Rule set before the experiment?")} ${index + 1}`}
                     value={item.prespecified}
                     onChange={(event) =>
                       setExclusions((current) =>
@@ -713,9 +711,9 @@ export function PlanExecutionPanel({
                   </select>
                 </label>
                 <label className="d0-wide">
-                  <span className="eyebrow">reason</span>
+                  <span>{text(language, "Perché è stato escluso", "Why it was excluded")} <TechToken>reason</TechToken></span>
                   <input
-                    aria-label={`${text(language, "Motivo esclusione", "Exclusion reason")} ${index + 1}`}
+                    aria-label={`${text(language, "Perché è stato escluso", "Why it was excluded")} ${index + 1}`}
                     value={item.reason}
                     onChange={(event) =>
                       setExclusions((current) =>
@@ -756,9 +754,9 @@ export function PlanExecutionPanel({
             {pooling.map((item, index) => (
               <div key={item.poolingId} className="d0-plan-exec-event">
                 <label>
-                  <span className="eyebrow">input_sample_ids</span>
+                  <span>{text(language, "Campioni riuniti", "Samples pooled together")} <TechToken>input_sample_ids</TechToken></span>
                   <input
-                    aria-label={`${text(language, "Input pooling", "Pooling inputs")} ${index + 1}`}
+                    aria-label={`${text(language, "Campioni riuniti", "Samples pooled together")} ${index + 1}`}
                     placeholder="id1, id2"
                     value={item.inputSampleIds.join(", ")}
                     onChange={(event) =>
@@ -779,9 +777,9 @@ export function PlanExecutionPanel({
                   />
                 </label>
                 <label>
-                  <span className="eyebrow">output_sample_id</span>
+                  <span>{text(language, "Campione ottenuto dal pool", "Sample made from the pool")} <TechToken>output_sample_id</TechToken></span>
                   <input
-                    aria-label={`${text(language, "Output pooling", "Pooling output")} ${index + 1}`}
+                    aria-label={`${text(language, "Campione ottenuto dal pool", "Sample made from the pool")} ${index + 1}`}
                     value={item.outputSampleId}
                     onChange={(event) =>
                       setPooling((current) =>
@@ -793,9 +791,9 @@ export function PlanExecutionPanel({
                   />
                 </label>
                 <label className="d0-wide">
-                  <span className="eyebrow">reason</span>
+                  <span>{text(language, "Perché sono stati riuniti", "Why they were pooled")} <TechToken>reason</TechToken></span>
                   <input
-                    aria-label={`${text(language, "Motivo pooling", "Pooling reason")} ${index + 1}`}
+                    aria-label={`${text(language, "Perché sono stati riuniti", "Why they were pooled")} ${index + 1}`}
                     value={item.reason}
                     onChange={(event) =>
                       setPooling((current) =>
@@ -836,9 +834,9 @@ export function PlanExecutionPanel({
             {lostSamples.map((item, index) => (
               <div key={item.lostSampleId} className="d0-plan-exec-event">
                 <label>
-                  <span className="eyebrow">sample_id</span>
+                  <span>{text(language, "Campione perso", "Lost sample")} <TechToken>sample_id</TechToken></span>
                   <input
-                    aria-label={`${text(language, "Sample perso", "Lost sample")} ${index + 1}`}
+                    aria-label={`${text(language, "Campione perso", "Lost sample")} ${index + 1}`}
                     value={item.sampleId}
                     onChange={(event) =>
                       setLostSamples((current) =>
@@ -850,9 +848,9 @@ export function PlanExecutionPanel({
                   />
                 </label>
                 <label>
-                  <span className="eyebrow">phase</span>
+                  <span>{text(language, "Quando è stato perso", "When it was lost")} <TechToken>phase</TechToken></span>
                   <input
-                    aria-label={`${text(language, "Fase perdita", "Loss phase")} ${index + 1}`}
+                    aria-label={`${text(language, "Quando è stato perso", "When it was lost")} ${index + 1}`}
                     value={item.phase}
                     onChange={(event) =>
                       setLostSamples((current) =>
@@ -864,9 +862,9 @@ export function PlanExecutionPanel({
                   />
                 </label>
                 <label className="d0-wide">
-                  <span className="eyebrow">reason</span>
+                  <span>{text(language, "Perché è stato perso", "Why it was lost")} <TechToken>reason</TechToken></span>
                   <input
-                    aria-label={`${text(language, "Motivo perdita", "Loss reason")} ${index + 1}`}
+                    aria-label={`${text(language, "Perché è stato perso", "Why it was lost")} ${index + 1}`}
                     value={item.reason}
                     onChange={(event) =>
                       setLostSamples((current) =>
@@ -909,9 +907,9 @@ export function PlanExecutionPanel({
             {treatmentChanges.map((item, index) => (
               <div key={item.treatmentChangeId} className="d0-plan-exec-event">
                 <label>
-                  <span className="eyebrow">sample_id</span>
+                  <span>{text(language, "Campione con trattamento cambiato", "Sample whose treatment changed")} <TechToken>sample_id</TechToken></span>
                   <input
-                    aria-label={`${text(language, "Sample trattamento", "Treatment sample")} ${index + 1}`}
+                    aria-label={`${text(language, "Campione con trattamento cambiato", "Sample whose treatment changed")} ${index + 1}`}
                     value={item.sampleId}
                     onChange={(event) =>
                       setTreatmentChanges((current) =>
@@ -923,9 +921,9 @@ export function PlanExecutionPanel({
                   />
                 </label>
                 <label>
-                  <span className="eyebrow">planned_level</span>
+                  <span>{text(language, "Livello previsto", "Planned level")} <TechToken>planned_level</TechToken></span>
                   <input
-                    aria-label={`${text(language, "Livello pianificato", "Planned level")} ${index + 1}`}
+                    aria-label={`${text(language, "Livello previsto", "Planned level")} ${index + 1}`}
                     value={item.plannedLevel}
                     onChange={(event) =>
                       setTreatmentChanges((current) =>
@@ -937,9 +935,9 @@ export function PlanExecutionPanel({
                   />
                 </label>
                 <label>
-                  <span className="eyebrow">executed_level</span>
+                  <span>{text(language, "Livello ricevuto davvero", "Level actually received")} <TechToken>executed_level</TechToken></span>
                   <input
-                    aria-label={`${text(language, "Livello eseguito", "Executed level")} ${index + 1}`}
+                    aria-label={`${text(language, "Livello ricevuto davvero", "Level actually received")} ${index + 1}`}
                     value={item.executedLevel}
                     onChange={(event) =>
                       setTreatmentChanges((current) =>
@@ -951,9 +949,9 @@ export function PlanExecutionPanel({
                   />
                 </label>
                 <label className="d0-wide">
-                  <span className="eyebrow">reason</span>
+                  <span>{text(language, "Perché il trattamento è cambiato", "Why the treatment changed")} <TechToken>reason</TechToken></span>
                   <input
-                    aria-label={`${text(language, "Motivo cambio trattamento", "Treatment change reason")} ${index + 1}`}
+                    aria-label={`${text(language, "Perché il trattamento è cambiato", "Why the treatment changed")} ${index + 1}`}
                     value={item.reason}
                     onChange={(event) =>
                       setTreatmentChanges((current) =>
@@ -982,19 +980,19 @@ export function PlanExecutionPanel({
             <AlertTriangle size={16} />
             <div>
               <strong>
-                {text(language, "Final sample sheet", "Final sample sheet")}
+                {text(language, "Sample sheet finale", "Final sample sheet")}
               </strong>
               <p>
                 {text(
                   language,
-                  "Gli aggiornamenti di lifecycle devono essere accompagnati da eventi. Non sovrascrivere il piano con il solo foglio finale.",
-                  "Lifecycle updates must be accompanied by events. Do not overwrite the plan with the final sheet alone.",
+                  "Se cambi lo stato di un campione, registra anche l’evento che lo spiega. Il foglio finale da solo non sostituisce il piano.",
+                  "If you change a sample’s status, also record the event that explains it. The final sheet alone does not replace the plan.",
                 )}
               </p>
               <label className="d0-wide">
-                <span className="eyebrow">final_sample_sheet_note</span>
+                <span>{text(language, "Nota sul sample sheet finale", "Note on the final sample sheet")} <TechToken>final_sample_sheet_note</TechToken></span>
                 <textarea
-                  aria-label={text(language, "Nota final sample sheet", "Final sample sheet note")}
+                  aria-label={text(language, "Nota sul sample sheet finale", "Note on the final sample sheet")}
                   rows={2}
                   value={finalSampleSheetNote}
                   onChange={(event) => setFinalSampleSheetNote(event.target.value)}
@@ -1010,8 +1008,8 @@ export function PlanExecutionPanel({
                 <strong>
                   {text(
                     language,
-                    "Validazione piano vs esecuzione fallita",
-                    "Plan vs execution validation failed",
+                    "La registrazione non è andata a buon fine",
+                    "The record could not be saved",
                   )}
                 </strong>
                 <p>{submitError}</p>
@@ -1022,7 +1020,7 @@ export function PlanExecutionPanel({
           {submitOk && (
             <div className="d0-compile-result" role="status">
               <div>
-                <span>{text(language, "Registrazione", "Registration")}</span>
+                <span>{text(language, "Registrato", "Recorded")}</span>
                 <strong><Check size={14} /> {submitOk}</strong>
               </div>
             </div>
@@ -1032,8 +1030,8 @@ export function PlanExecutionPanel({
             <span className="muted">
               {text(
                 language,
-                "Candidato auditabile · non gold",
-                "Auditable candidate · not gold",
+                "Registro verificabile, non un riferimento validato",
+                "Checkable record, not a validated reference",
               )}
             </span>
             <button

@@ -7,7 +7,7 @@
 - Base SHA: `91aeb2722c5d7361cde0bd5e76cbe18384045dc1`
 - Task commit: this report is part of the single Task 5 fix-round-1 commit; the
   resulting SHA is reported to the parent after commit creation.
-- Worktree: `/Users/massimilianociconte/Documents/N-truth/.worktrees/prd-v8-full-20260808`
+- Worktree: `/Users/massimilianociconte/Documents/Progetti/N-truth/.worktrees/prd-v8-full-20260808`
 - No training, model operation, network access, dataset access, or Task 6 change
   was performed.
 

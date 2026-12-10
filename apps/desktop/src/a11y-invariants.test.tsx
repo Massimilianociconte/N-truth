@@ -27,12 +27,12 @@ describe("accessibility invariants", () => {
   it("status sheet is a modal dialog with focus on close and Escape to exit", () => {
     render(<App />);
     fireEvent.click(screen.getByRole("button", { name: "Stato e limiti" }));
-    const dialog = screen.getByRole("dialog", { name: "Limiti e gate" });
+    const dialog = screen.getByRole("dialog", { name: "Stato e limiti" });
     expect(dialog).toHaveAttribute("aria-modal", "true");
     expect(document.activeElement).toBe(
       screen.getByRole("button", { name: "Chiudi" }),
     );
     fireEvent.keyDown(dialog, { key: "Escape" });
-    expect(screen.queryByRole("dialog", { name: "Limiti e gate" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Stato e limiti" })).not.toBeInTheDocument();
   });
 });

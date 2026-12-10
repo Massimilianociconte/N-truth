@@ -114,5 +114,6 @@ def write_candidate_annotations(ledger: CorrectionLedger, path: Path) -> Path:
             sort_keys=True,
         ),
         encoding="utf-8",
+        newline="\n",
     )
     return path

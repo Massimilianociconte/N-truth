@@ -108,7 +108,7 @@ def read_entry(directory: Path, session_id: str) -> JournalEntry | None:
             corrupt.append(line)
     if corrupt:
         target = journal.with_suffix(f"{QUARANTINE_SUFFIX}")
-        with target.open("a", encoding="utf-8") as quarantine:
+        with target.open("a", encoding="utf-8", newline="\n") as quarantine:
             for line in corrupt:
                 quarantine.write(line + "\n")
     return found

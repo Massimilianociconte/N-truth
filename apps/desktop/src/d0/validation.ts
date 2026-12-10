@@ -13,6 +13,49 @@ export interface D0ValidationIssue {
   targets: D0FieldTarget[];
 }
 
+/** Nome semplice dei campi, per messaggi e link "Vai a" (il nome tecnico resta nell'aria-label). */
+const FIELD_LABEL: Record<string, { it: string; en: string }> = {
+  question: { it: "domanda primaria", en: "primary question" },
+  inferenceTarget: { it: "su cosa trai la conclusione", en: "what you draw conclusions about" },
+  factorName: { it: "fattore primario", en: "primary factor" },
+  factorKind: { it: "tipo di fattore", en: "factor type" },
+  levelA: { it: "livello A", en: "level A" },
+  levelB: { it: "livello B", en: "level B" },
+  endpointName: { it: "endpoint primario", en: "primary endpoint" },
+  endpointId: { it: "codice dell’endpoint", en: "endpoint ID" },
+  effectMeasure: { it: "misura dell’effetto", en: "effect measure" },
+  estimandTargetPopulation: { it: "a chi si applica la conclusione", en: "who the conclusion applies to" },
+  generalizationLevel: { it: "fino a dove generalizzi", en: "how far you generalise" },
+  reviewerRole: { it: "il tuo ruolo", en: "your role" },
+  independenceMechanism: { it: "come hai garantito l’indipendenza", en: "how you ensured independence" },
+  independentlyAssigned: { it: "assegnazione indipendente", en: "independent assignment" },
+  allocationLevel: { it: "unità a cui assegni il trattamento", en: "unit you assign the treatment to" },
+  applicationLevel: { it: "unità su cui applichi il trattamento", en: "unit you apply the treatment to" },
+  sharedEnvironment: { it: "cosa condividono le unità", en: "what the units share" },
+  targetBiologicalUnit: { it: "unità biologica della conclusione", en: "biological unit of the conclusion" },
+  estimandCondition: { it: "condizione dell’effetto", en: "condition of the effect" },
+  sampleId: { it: "campione", en: "sample" },
+  sourceId: { it: "origine", en: "source" },
+  preparationId: { it: "preparazione", en: "preparation" },
+  cultureId: { it: "coltura", en: "culture" },
+  plateId: { it: "piastra", en: "plate" },
+  wellId: { it: "pozzetto", en: "well" },
+  factorLevel: { it: "livello del fattore", en: "factor level" },
+  batchId: { it: "lotto", en: "batch" },
+  dayId: { it: "giorno", en: "day" },
+  operatorId: { it: "operatore", en: "operator" },
+  incubatorId: { it: "incubatore", en: "incubator" },
+  timepoint: { it: "timepoint", en: "timepoint" },
+  lifecycleStatus: { it: "stato", en: "status" },
+  exclusionReason: { it: "motivo dell’esclusione", en: "exclusion reason" },
+  fileRef: { it: "file", en: "file" },
+};
+
+export function fieldLabel(field: string, language: D0Language): string {
+  const copy = FIELD_LABEL[field];
+  return copy ? (language === "it" ? copy.it : copy.en) : field;
+}
+
 export function draftTarget(field: keyof D0DesignDraft): D0FieldTarget {
   return { step: field === "question" || field === "inferenceTarget" ? "scope" : "profile", field };
 }
@@ -31,11 +74,11 @@ export function validateD0(draft: D0DesignDraft, rows: SampleSheetRow[], languag
   const requiredDraft: (keyof D0DesignDraft)[] = ["question", "inferenceTarget", "factorName", "levelA", "levelB", "endpointName", "endpointId", "effectMeasure", "estimandTargetPopulation", "generalizationLevel", "reviewerRole"];
   if (draft.independentlyAssigned === "TRUE") requiredDraft.push("independenceMechanism");
   for (const field of requiredDraft) {
-    if (!draft[field].trim()) add("required", text(`Manca: ${field}`, `Missing: ${field}`), [draftTarget(field)]);
+    if (!draft[field].trim()) add("required", text(`Manca: ${fieldLabel(field, "it")}`, `Missing: ${fieldLabel(field, "en")}`), [draftTarget(field)]);
   }
   rows.forEach((row, index) => {
     for (const field of ["sampleId", "plateId", "wellId", "factorLevel", "endpointId"] as const) {
-      if (!row[field].trim()) add("required", text(`Manca: riga ${index + 1} · ${field}`, `Missing: row ${index + 1} · ${field}`), cells([index], [field]));
+      if (!row[field].trim()) add("required", text(`Manca: riga ${index + 1} · ${fieldLabel(field, "it")}`, `Missing: row ${index + 1} · ${fieldLabel(field, "en")}`), cells([index], [field]));
     }
   });
   if (draft.levelA.trim() && draft.levelA.trim() === draft.levelB.trim()) {

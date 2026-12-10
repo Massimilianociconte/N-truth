@@ -16,6 +16,7 @@ from typing import TextIO
 
 from pydantic import ValidationError
 
+from ntruth.fs_portable import publish_exclusive, replace_file
 from ntruth.ingest.safety import MAX_FILE_BYTES, neutralize_formula
 from ntruth.sample_sheet.schema import (
     FACTOR_COLUMN_PREFIX,
@@ -408,10 +409,10 @@ def _atomic_csv_writer(path: Path, *, overwrite: bool) -> Iterator[TextIO]:
         if path.is_symlink():
             raise OSError(f"destinazione symlink non ammessa: {path}")
         if overwrite:
-            os.replace(temporary, path)
+            replace_file(temporary, path)
         else:
-            os.link(temporary, path)
-            temporary.unlink()
+            publish_exclusive(temporary, path)
+            temporary.unlink(missing_ok=True)
         _fsync_directory(path.parent)
     finally:
         temporary.unlink(missing_ok=True)

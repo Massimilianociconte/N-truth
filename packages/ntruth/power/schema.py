@@ -8,10 +8,11 @@ e non certifica validita scientifica (sempre ``not_performed``).
 from __future__ import annotations
 
 from enum import StrEnum
-from typing import Self
+from typing import Annotated, Self
 
 from pydantic import Field, model_validator
 
+from ntruth.power.families_extra import MAX_ABS_RHO, ParentDistribution
 from ntruth.schemas.core import FrozenModel
 from ntruth.schemas.factor_role import ContrastType, FactorRole
 from ntruth.schemas.kernel import NonBlankStr
@@ -42,6 +43,15 @@ class PowerFamily(StrEnum):
     MCNEMAR = "MCNEMAR"
     LOGISTIC_WALD = "LOGISTIC_WALD"
     POISSON_RATE = "POISSON_RATE"
+    # Famiglie aggiunte (ntruth.power.families_extra), convenzioni dichiarate li.
+    CORRELATION = "CORRELATION"
+    ANCOVA = "ANCOVA"
+    RM_ANOVA_WITHIN = "RM_ANOVA_WITHIN"
+    RM_ANOVA_BETWEEN = "RM_ANOVA_BETWEEN"
+    RM_ANOVA_INTERACTION = "RM_ANOVA_INTERACTION"
+    WILCOXON_MANN_WHITNEY = "WILCOXON_MANN_WHITNEY"
+    WILCOXON_SIGNED_RANK = "WILCOXON_SIGNED_RANK"
+    LOGRANK = "LOGRANK"
 
 
 class EndpointType(StrEnum):
@@ -51,6 +61,7 @@ class EndpointType(StrEnum):
     BINARY = "BINARY"
     COUNT = "COUNT"
     CATEGORICAL = "CATEGORICAL"
+    TIME_TO_EVENT = "TIME_TO_EVENT"
 
 
 class SesoiSource(StrEnum):
@@ -59,6 +70,8 @@ class SesoiSource(StrEnum):
     DECLARED_SESOI = "DECLARED_SESOI"
     BIOLOGICAL_PRIOR = "BIOLOGICAL_PRIOR"
     META_ANALYSIS = "META_ANALYSIS"
+    # Stima da un singolo studio pubblicato: non e una meta-analisi.
+    PUBLISHED_ESTIMATE = "PUBLISHED_ESTIMATE"
     EXTERNAL_PILOT = "EXTERNAL_PILOT"
     INTERNAL_PILOT = "INTERNAL_PILOT"
     CONVENTIONAL_COHEN = "CONVENTIONAL_COHEN"
@@ -73,6 +86,9 @@ class PowerMethod(StrEnum):
     EXACT_ENUMERATION = "EXACT_ENUMERATION"
     NORMAL_APPROXIMATION = "NORMAL_APPROXIMATION"
     MONTE_CARLO_HIERARCHICAL = "MONTE_CARLO_HIERARCHICAL"
+    EXACT_R_DISTRIBUTION = "EXACT_R_DISTRIBUTION"
+    ARE_NONCENTRAL_T = "ARE_NONCENTRAL_T"
+    SCHOENFELD_EVENTS = "SCHOENFELD_EVENTS"
 
 
 class SesoiRecord(FrozenModel):
@@ -113,11 +129,16 @@ class SensitivityRow(FrozenModel):
     effect_value: float = Field(gt=0)
     required_total_eu: int = Field(gt=0)
     required_per_group: tuple[int, ...] = ()
-    achieved_power: float = Field(gt=0, lt=1)
+    achieved_power: float = Field(gt=0, le=1)
 
 
 class PowerPlanInput(FrozenModel):
-    """Input interamente umano/biostatistico; nessun campo e inferito."""
+    """Input interamente umano/biostatistico; nessun campo e inferito.
+
+    I limiti superiori delimitano il dominio numerico verificato (effetti e
+    disegni plausibili): oltre, un solo calcolo poteva durare decine di minuti
+    o fallire con un errore interno invece di una risposta di validazione.
+    """
 
     query_id: NonBlankStr
     factor_id: NonBlankStr
@@ -128,7 +149,7 @@ class PowerPlanInput(FrozenModel):
     tail: Tail = Tail.TWO_SIDED
     alpha: float = Field(gt=0, lt=1)
     target_power: float = Field(gt=0, lt=1)
-    allocation_ratio: float = Field(default=1.0, gt=0)
+    allocation_ratio: float = Field(default=1.0, ge=0.01, le=100)
     factor_role: FactorRole = FactorRole.ASSIGNED_INTERVENTION
     contrast_type: ContrastType = ContrastType.ASSIGNED_INTERVENTION_EFFECT
     assignment_event_id: str | None = Field(default=None, max_length=200)
@@ -136,31 +157,43 @@ class PowerPlanInput(FrozenModel):
     experimental_unit_type: str = Field(min_length=1, max_length=200)
     sesoi: SesoiRecord
     # Parametri di effetto / disegno richiesti per famiglia (almeno uno).
-    cohen_d: float | None = Field(default=None, gt=0)
-    cohen_f: float | None = Field(default=None, gt=0)
-    cohen_f2: float | None = Field(default=None, gt=0)
-    cohen_w: float | None = Field(default=None, gt=0)
+    cohen_d: float | None = Field(default=None, gt=0, le=10)
+    cohen_f: float | None = Field(default=None, gt=0, le=10)
+    cohen_f2: float | None = Field(default=None, gt=0, le=100)
+    cohen_w: float | None = Field(default=None, gt=0, le=10)
     p0: float | None = Field(default=None, gt=0, lt=1)
     p1: float | None = Field(default=None, gt=0, lt=1)
     p2: float | None = Field(default=None, gt=0, lt=1)
-    odds_ratio: float | None = Field(default=None, gt=0)
-    rate_ratio: float | None = Field(default=None, gt=0)
-    base_rate: float | None = Field(default=None, gt=0)
-    n_groups_k: int | None = Field(default=None, gt=1)
-    n_predictors_p: int | None = Field(default=None, gt=0)
-    n_tested_q: int | None = Field(default=None, gt=0)
-    chi2_df: int | None = Field(default=None, gt=0)
+    odds_ratio: float | None = Field(default=None, ge=0.001, le=1000)
+    rate_ratio: float | None = Field(default=None, ge=0.001, le=1000)
+    base_rate: float | None = Field(default=None, gt=0, le=1e6)
+    n_groups_k: int | None = Field(default=None, gt=1, le=1000)
+    n_predictors_p: int | None = Field(default=None, gt=0, le=1000)
+    n_tested_q: int | None = Field(default=None, gt=0, le=1000)
+    chi2_df: int | None = Field(default=None, gt=0, le=10_000)
     r2_other: float | None = Field(default=None, ge=0, lt=1)
     p_discordant: float | None = Field(default=None, gt=0, lt=1)
-    exposure: float | None = Field(default=None, gt=0)
+    exposure: float | None = Field(default=None, gt=0, le=1e9)
     paired_correlation: float | None = Field(default=None, gt=-1, lt=1)
+    # Famiglie aggiunte: None = non dichiarato (escluso dal checksum se None).
+    rho1: float | None = Field(default=None, ge=-MAX_ABS_RHO, le=MAX_ABS_RHO)
+    rho0: float | None = Field(default=None, ge=-MAX_ABS_RHO, le=MAX_ABS_RHO)
+    n_covariates: int | None = Field(default=None, ge=0, le=1000)
+    n_measurements_m: int | None = Field(default=None, ge=2, le=1000)
+    rm_correlation: float | None = Field(default=None, gt=-1, lt=1)
+    nonsphericity_epsilon: float | None = Field(default=None, gt=0, le=1)
+    parent_distribution: ParentDistribution | None = None
+    hazard_ratio: float | None = Field(default=None, ge=0.01, le=100)
+    event_probability: float | None = Field(default=None, gt=0, le=1)
     cluster: ClusterInfo | None = None
     dropout_rate: float = Field(default=0.0, ge=0, lt=1)
-    multiplicity_m: int = Field(default=1, ge=1)
+    multiplicity_m: int = Field(default=1, ge=1, le=1_000_000)
     repeated_measures: bool = False
-    hierarchical_depth: int = Field(default=1, ge=1)
+    hierarchical_depth: int = Field(default=1, ge=1, le=20)
     reviewer_role: str = Field(default="researcher", min_length=2, max_length=64)
-    sensitivity_multipliers: tuple[float, ...] = (0.75, 1.0, 1.25)
+    sensitivity_multipliers: tuple[Annotated[float, Field(gt=0, le=10)], ...] = Field(
+        default=(0.75, 1.0, 1.25), max_length=25
+    )
 
 
 #: Griglia di ICC per la sensitivity quando l'ICC reale e incerta.
@@ -212,6 +245,57 @@ class PseudoreplicationRiskResult(FrozenModel):
     caveats: tuple[str, ...] = ()
 
 
+class SubsamplingInput(FrozenModel):
+    """Disegno gerarchico dichiarato: quante unita e quante osservazioni per unita.
+
+    ``effect_size_d`` e l'effetto standardizzato sulla scala delle singole
+    osservazioni (deviazione standard totale); ``icc`` la quota di varianza tra
+    unita. I costi sono facoltativi ma vanno dichiarati insieme.
+    """
+
+    effect_size_d: float = Field(gt=0, le=10)
+    icc: float = Field(ge=0, le=1)
+    alpha: float = Field(default=0.05, gt=0, lt=1)
+    target_power: float = Field(default=0.8, gt=0, lt=1)
+    tail: Tail = Tail.TWO_SIDED
+    obs_per_unit_options: tuple[int, ...] = Field(
+        default=(1, 2, 3, 5, 10, 20, 50, 100), min_length=1, max_length=30
+    )
+    cost_per_unit: float | None = Field(default=None, ge=0)
+    cost_per_observation: float | None = Field(default=None, gt=0)
+
+    @model_validator(mode="after")
+    def _coherent(self) -> Self:
+        if any(not 1 <= m <= 1_000_000 for m in self.obs_per_unit_options):
+            raise ValueError("obs_per_unit_options deve contenere interi tra 1 e 1000000")
+        if (self.cost_per_unit is None) != (self.cost_per_observation is None):
+            raise ValueError("cost_per_unit e cost_per_observation vanno dichiarati insieme")
+        return self
+
+
+class SubsamplingRow(FrozenModel):
+    """Unita per gruppo richieste con un dato numero di osservazioni per unita."""
+
+    obs_per_unit: int = Field(ge=1)
+    units_per_group: int = Field(ge=2)
+    total_units: int = Field(ge=4)
+    total_observations: int = Field(ge=4)
+    unit_level_effect: float = Field(gt=0)
+    achieved_power: float = Field(gt=0, le=1)
+    total_cost: float | None = None
+
+
+class SubsamplingResult(FrozenModel):
+    """Opzioni di disegno, pavimento di unita e minimo analitico del costo."""
+
+    rows: tuple[SubsamplingRow, ...]
+    units_floor_per_group: int | None = None
+    cost_optimal_obs_per_unit: float | None = None
+    cheapest_obs_per_unit: int | None = None
+    method: str = Field(min_length=1, max_length=120)
+    caveats: tuple[str, ...] = ()
+
+
 class ClusterAdjustment(FrozenModel):
     """Diagnostica DEFF: aggiusta varianza/potenza, mai l'identita EU.
 
@@ -247,7 +331,8 @@ class PowerPlanCandidate(FrozenModel):
     required_per_group: tuple[int, ...] = ()
     required_total_eu: int = Field(gt=0)
     required_total_with_dropout: int = Field(gt=0)
-    achieved_power: float = Field(gt=0, lt=1)
+    # 1.0 = potenza oltre la precisione della doppia precisione, non certezza.
+    achieved_power: float = Field(gt=0, le=1)
     actual_alpha: float | None = Field(default=None, gt=0, lt=1)
     noncentrality: float | None = Field(default=None, ge=0)
     degrees_of_freedom: tuple[float, ...] = ()
@@ -283,5 +368,8 @@ __all__ = [
     "SensitivityRow",
     "SesoiRecord",
     "SesoiSource",
+    "SubsamplingInput",
+    "SubsamplingResult",
+    "SubsamplingRow",
     "Tail",
 ]

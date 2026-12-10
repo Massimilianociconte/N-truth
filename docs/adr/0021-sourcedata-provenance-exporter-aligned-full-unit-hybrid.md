@@ -1,4 +1,4 @@
-# ADR-0020 — SourceData provenance: exporter-aligned full-unit hybrid (Method C candidate)
+# ADR-0021 — SourceData provenance: exporter-aligned full-unit hybrid (Method C candidate)
 
 **Status:** accepted (human design decision, 2026-08-06)
 **Decision type:** project-level engineering/scientific design decision

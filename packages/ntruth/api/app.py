@@ -49,7 +49,12 @@ from ntruth.governance import (
     scan_text,
 )
 from ntruth.ingest.safety import SafetyError
-from ntruth.power.schema import PowerMethod, PowerPlanInput, PseudoreplicationRiskInput
+from ntruth.power.schema import (
+    PowerMethod,
+    PowerPlanInput,
+    PseudoreplicationRiskInput,
+    SubsamplingInput,
+)
 from ntruth.power.simulation import SimulatedPowerRequest
 from ntruth.prospective import (
     MAX_PROSPECTIVE_D0_BODY_BYTES,
@@ -277,8 +282,16 @@ def create_app() -> Any:
     @api.middleware("http")
     async def reject_oversized_prospective_body(request: Any, call_next: Any) -> Any:
         path = request.url.path
-        if path == "/v1/prospective/d0/compile" or path.startswith(
-            "/v1/prospective/plan-execution"
+        # Corpi JSON degli strumenti: stesso tetto. L'upload dei documenti ha il
+        # suo limite in streaming (MAX_FILE_BYTES) ed e escluso.
+        json_tool = (
+            path.startswith(("/v1/power/", "/v1/prospective/in-vivo/", "/v1/forensics/"))
+            and path != "/v1/forensics/document/upload"
+        )
+        if (
+            path == "/v1/prospective/d0/compile"
+            or path.startswith("/v1/prospective/plan-execution")
+            or json_tool
         ):
             raw_length = request.headers.get("content-length")
             if raw_length is not None:
@@ -1465,6 +1478,30 @@ def create_app() -> Any:
             "input_mode": "HUMAN_DECLARED",
         }
 
+    @api.post("/v1/power/subsampling")
+    def power_subsampling(payload: SubsamplingInput) -> dict[str, Any]:
+        """Unita per gruppo vs osservazioni per unita (disegno gerarchico bilanciato).
+
+        Mostra il pavimento di unita che nessuna quantita di osservazioni puo
+        sostituire e, con i costi, il minimo analitico. Nessun test raccomandato.
+        """
+
+        from ntruth.power.calculator import PowerComputationError
+        from ntruth.power.subsampling import subsampling_plan
+
+        try:
+            result = subsampling_plan(payload)
+        except PowerComputationError as exc:
+            raise HTTPException(
+                status_code=422,
+                detail={"code": "subsampling_invalid", "message": str(exc)},
+            ) from exc
+        return {
+            "subsampling_plan": result.model_dump(mode="json"),
+            "strategy": "HANDOFF_ONLY",
+            "input_mode": "HUMAN_DECLARED",
+        }
+
     @api.post("/v1/power/plan-simulated")
     def power_plan_simulated(payload: SimulatedPowerRequest) -> dict[str, Any]:
         """Piano via simulazione gerarchica sul modello dichiarato (HANDOFF_ONLY).
@@ -1495,6 +1532,19 @@ def create_app() -> Any:
             "strategy": "HANDOFF_ONLY",
             "input_mode": "HUMAN_DECLARED",
         }
+
+    # Strumenti aggiuntivi registrati da moduli dedicati (stesse regole: loopback, locale).
+    from ntruth.forensics.api_routes import register_forensics_tools
+
+    register_forensics_tools(api)
+
+    from ntruth.power.api_routes import register_power_tools
+
+    register_power_tools(api)
+
+    from ntruth.prospective.api_routes import register_in_vivo_tools
+
+    register_in_vivo_tools(api)
 
     ui_dir = _ui_directory()
     if ui_dir is not None:

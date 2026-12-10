@@ -6,9 +6,19 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 from ntruth.governance.repository_policy import (
     RepositoryPolicyFindingKindV8,
     scan_tracked_repository_v8,
+)
+
+pytestmark = pytest.mark.skipif(
+    sys.platform == "win32",
+    reason=(
+        "Lo scanner di policy del repository e solo POSIX (O_NOFOLLOW, descrittori di "
+        "directory, inventario dei mount): su Windows fallisce chiuso con UNSAFE_PATH."
+    ),
 )
 
 

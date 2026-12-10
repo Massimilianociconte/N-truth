@@ -171,6 +171,41 @@ never redefines the EU, and no test or model is ever recommended. Output is
 a candidate (`PowerPlanCandidate`) requiring human/biostatistician
 confirmation; scientific validation stays `not_performed`.
 
+Quick calculations need no JSON. `ntruth power calc` (required N),
+`sensitivity` (minimum detectable effect for a given N: "I have 8 mice per
+group, what can I detect?"), `posthoc` (power for a given N and effect) and
+`compromise` (alpha and beta from q = beta/alpha) take flags, apply the same
+gates and print both the analysable N and the number to enrol after dropout.
+They never presume independent assignment: `--independent` or
+`--not-independent` is required, and `--justify` also requires `--source`.
+Families: one-sample, paired and two-sample t, two proportions, Fisher, one-way
+and factorial ANOVA, ANCOVA, repeated-measures ANOVA (within, between,
+interaction; G*Power 3.1 default convention), multiple regression and R²
+increase, χ² goodness of fit and contingency, exact binomial, McNemar,
+logistic, Poisson, correlation (exact bivariate-normal distribution of r),
+Wilcoxon–Mann–Whitney and signed-rank (A.R.E. method) and log-rank (Schoenfeld).
+`ntruth power effect-size` converts what researchers have into the effect
+scale (d from means and SDs, Hedges' g, d from t, dz, f from means or η², f²
+from R², w from proportions, r↔d, conservative pilot SD after Browne 1995);
+`ntruth power curve` returns power curves; `--justify md` adds a ready-to-edit
+sample size justification for an ethics committee or a grant (Italian or
+English, with assumptions and references). The new families and the
+post hoc, sensitivity and compromise modes are checked against independent
+scipy computations and Monte Carlo simulation of the real test in
+`scripts/verify_power_reference.py`; approximations with known limits (A.R.E.
+on non-normal data, Fisher z, repeated measures with epsilon < 1) say so in
+their output. The t, one-way ANOVA, regression, χ², two-proportion z and exact
+binomial families were cross-checked against scipy on 2026-12-02 outside that
+script; Fisher, McNemar, logistic, Poisson and factorial ANOVA are not yet
+independently verified.
+
+```bash
+uv run ntruth power calc --family t2 --d 0.8 --power 0.8 --dropout 0.1 --unit mouse --independent \
+  --source sesoi --rationale "smallest biologically relevant difference agreed by the team" --justify md
+uv run ntruth power sensitivity --family t2 --n 8 --unit mouse --independent
+uv run ntruth power effect-size d_from_means --mean1 12.1 --mean2 10.4 --sd1 2.0 --sd2 2.2 --n1 10 --n2 10
+```
+
 `ntruth power false-positive` (or `POST /v1/power/pseudoreplication-risk`)
 quantifies what pseudoreplication costs: the exact type I error of a two-sample
 t test or one-way ANOVA that treats nested observations as independent, under a
@@ -183,6 +218,51 @@ independent observations), never an EU count.
 
 ```bash
 uv run ntruth power false-positive --units 6 --obs-per-unit 50 --icc 0.1
+```
+
+`ntruth power subsampling` (or `POST /v1/power/subsampling`) answers the design
+question "more animals or more cells?": for a declared effect size and ICC it
+lists the units per group needed for each number of observations per unit, the
+floor of units that no amount of subsampling can replace, and, with declared
+costs, the cost-optimal subsample size `sqrt((c_unit/c_obs)(1-ICC)/ICC)`.
+
+```bash
+uv run ntruth power subsampling --d 0.5 --icc 0.1 --cost-unit 100 --cost-obs 2
+```
+
+`ntruth check-stats` rereads a paper (PDF, DOCX, Markdown or text) and
+recomputes each reported p-value from its test statistic and degrees of freedom
+(t, F, χ², r, z), allowing for rounding and declared one-tailed tests, like
+statcheck. It reads body text, figure and table legends and tables (DOCX
+tables; PDF tables where extraction keeps the rows), and reports
+inconsistencies to check, decision changes at 0.05 and the number of analysed
+units the degrees of freedom imply. It also checks descriptive statistics:
+t tests and one-way ANOVA recomputed from means, SD or SEM and n (flagging the
+SD/SEM ambiguity), percentages against n, and GRIM (Brown & Heathers 2017) only
+when the data are declared integer-valued (`--integer-data`). `--arrive` adds an
+ARRIVE 2.0 Essential 10 reporting aid (found / unclear / not found, with
+quotes); it is never a compliance verdict. Inside an analysis, the same check
+also compares implied units with the declared allocated units (for example,
+20 dams and F(1, 98)), a pseudoreplication signal the text itself does not
+state.
+
+```bash
+uv run ntruth check-stats ./paper.pdf --all --arrive
+```
+
+`ntruth plan-in-vivo` is a planning aid for animal studies outside the
+derivation lane, which does not yet support in-vivo profiles: one animal per
+unit, dam treated with pups measured (the dam is the allocation unit), or
+cage-level treatment. From units declared by the researcher it writes a sample
+sheet (`DAM-001`, `LIT-001`, `PUP-001-01`, `CAGE-01`), a seeded and reproducible
+randomisation list of allocation units (optionally stratified by cohort or
+sex; pups are never randomised individually), a Methods draft checked by the
+safe-Methods rules and, when given, the linked power and subsampling plans.
+Units are labelled declared, not derived.
+
+```bash
+uv run ntruth plan-in-vivo --template dam_litter --factor treatment --levels vehicle,BPA \
+  --endpoint maternal_behaviour --units-per-level 10 --pups-per-litter 3 --seed 42
 ```
 
 Preprint-vs-published evidence pairs (bioRxiv/medRxiv + Crossref/Europe

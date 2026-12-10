@@ -505,6 +505,12 @@ def _render(template: str, context: RuleContext) -> str:
         if assessment.n_independent is not None
         else "non determinabile",
         factor=context.factor.name if context.factor else "non determinato",
+        application_unit=(
+            context.factor.application_level
+            if context.factor is not None and context.factor.application_level is not None
+            else "non determinata"
+        ),
+        n_application_units=_application_count(context),
         contrast=context.contrast.label if context.contrast else "non determinato",
         endpoint=context.endpoint.name if context.endpoint else "non determinato",
     )
@@ -512,6 +518,14 @@ def _render(template: str, context: RuleContext) -> str:
         return string.Formatter().vformat(template, (), values)
     except (IndexError, KeyError, ValueError):  # pragma: no cover - template malformato
         return template
+
+
+def _application_count(context: RuleContext) -> int | str:
+    factor = context.factor
+    if factor is None or factor.application_level is None:
+        return "non riportato"
+    count = context.index.derived_count(factor.application_level)
+    return count if count is not None else "non riportato"
 
 
 def _humanize(expression: str) -> str:

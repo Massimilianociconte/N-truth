@@ -1,11 +1,19 @@
 /** Inspect the canonical backend composition and its v9 flag values. */
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Shield, ShieldAlert, ShieldCheck } from "lucide-react";
+import { Shield } from "lucide-react";
 import {
   isRealityGateV9FlagSatisfied,
   realityGateV9,
   type RealityGateV9Composition,
 } from "./realityGateV9";
+import { TechToken } from "./plainLanguage";
+
+// ADR-0018: neutral wording and a neutral icon whatever the state; the typed
+// state stays visible next to its plain label (ADR-0020).
+const GATE_STATE_LABEL: Record<string, { it: string; en: string }> = {
+  HOLD: { it: "In pausa: requisiti non ancora soddisfatti", en: "On hold: requirements not yet met" },
+  READY_FOR_SCIENTIFIC_REVIEW: { it: "Pronto per la revisione scientifica", en: "Ready for scientific review" },
+};
 
 export interface RealityGateV9CardProps {
   language: "it" | "en";
@@ -56,42 +64,44 @@ export function RealityGateV9Card({ language, apiOnline }: RealityGateV9CardProp
   const current = apiOnline ? composition : null;
   const flags = current?.v9_evidence_ledger.predicate_assessments ?? [];
   const satisfied = flags.filter(isRealityGateV9FlagSatisfied).length;
-  const Icon = !current ? Shield : current.effective_state === "HOLD" ? ShieldAlert : ShieldCheck;
 
   return (
     <section className="v9-gate-card" aria-labelledby={headingId} aria-busy={loading && apiOnline}>
       <h2 id={headingId} className="v9-gate-title">
-        <Icon size={18} aria-hidden="true" />
-        Reality Gate v9 · PRD v9 §0.8
+        <Shield size={18} aria-hidden="true" />
+        {it ? "Requisiti prima di addestrare il modello" : "Requirements before training the model"}
       </h2>
       <div aria-live="polite">
         {current ? (
           <p className="v9-gate-state">
-            <strong>{current.effective_state}</strong>{" · "}
-            {it ? `${satisfied}/${flags.length} flag soddisfatti` : `${satisfied}/${flags.length} flags satisfied`}
+            {GATE_STATE_LABEL[current.effective_state] && (
+              <strong>{it ? GATE_STATE_LABEL[current.effective_state].it : GATE_STATE_LABEL[current.effective_state].en}</strong>
+            )}{" "}
+            <TechToken>{current.effective_state}</TechToken>{" · "}
+            {it ? `${satisfied}/${flags.length} requisiti soddisfatti` : `${satisfied}/${flags.length} requirements met`}
           </p>
         ) : (
           <p className="v9-gate-note">
             {!apiOnline
-              ? it ? "API offline. Stato non disponibile; verifica di nuovo dopo la riconnessione." : "API offline. Status unavailable; check again after reconnecting."
+              ? it ? "Il motore locale non è raggiungibile, quindi lo stato non è disponibile. Riprova quando è di nuovo attivo." : "The local engine is not reachable, so the status is unavailable. Try again once it is running."
               : error
                 ? it ? `Stato non disponibile: ${error}` : `Status unavailable: ${error}`
                 : loading
                   ? it ? "Verifica in corso…" : "Checking…"
-                  : it ? "Composizione dei 23 flag v9 sul gate v8 pinnato. Non ancora caricata." : "Composition of the 23 v9 flags over the pinned v8 gate. Not loaded yet."}
+                  : it ? "Elenco dei 23 requisiti che il progetto deve soddisfare prima di addestrare il modello. Non ancora caricato." : "The 23 requirements the project must meet before the model is trained. Not loaded yet."}
           </p>
         )}
       </div>
       {current && (
         <>
           <p className="v9-gate-note">
-            {it ? "La composizione non autorizza il training sostanzivo. Lo stato include anche il gate v8 pinnato." : "The composition does not authorize substantive training. Its state also includes the pinned v8 gate."}
+            {it ? "Questo controllo da solo non autorizza l’addestramento del modello. Lo stato tiene conto anche dei requisiti fissati nella versione precedente." : "This check alone does not authorise training the model. The status also takes into account the requirements fixed in the previous version."}
           </p>
-          <p className="v9-gate-meta" style={{ overflowWrap: "anywhere" }}>
-            {current.composition_id}<br />{current.content_checksum}
-          </p>
-          <details>
-            <summary>{it ? "Ispeziona i 23 flag" : "Inspect all 23 flags"}</summary>
+          <details className="tech-details">
+            <summary>{it ? `Vedi i ${flags.length} requisiti e i dettagli tecnici` : `See all ${flags.length} requirements and technical details`}</summary>
+            <p className="v9-gate-meta" style={{ overflowWrap: "anywhere" }}>
+              Reality Gate v9 · PRD v9 §0.8<br />{current.composition_id}<br />{current.content_checksum}
+            </p>
             <ul>
               {flags.map(flag => (
                 <li key={flag.name} aria-label={flag.name} style={{ overflowWrap: "anywhere" }}>
@@ -113,7 +123,7 @@ export function RealityGateV9Card({ language, apiOnline }: RealityGateV9CardProp
         {loading && apiOnline
           ? it ? "Verifica in corso…" : "Checking…"
           : current ? it ? "Ricarica" : "Reload"
-            : it ? "Verifica Reality Gate v9" : "Check Reality Gate v9"}
+            : it ? "Controlla i requisiti" : "Check requirements"}
       </button>
     </section>
   );

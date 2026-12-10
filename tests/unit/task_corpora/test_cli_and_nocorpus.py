@@ -41,7 +41,7 @@ def test_cli_build_validate_stats(tmp_path: Path):
                 "role_tags": ["O", "B-MEASURED_VAR"],
             },
         }
-        (d / "records.jsonl").write_text(json.dumps(rec) + "\n")
+        (d / "records.jsonl").write_text(json.dumps(rec) + "\n", encoding="utf-8", newline="\n")
 
     assert (
         main(["build", "--root", str(root), "--task", "entity_roles", "--source", "sourcedata"])
@@ -93,7 +93,9 @@ def test_cli_validate_with_unicode_line_separator_in_tokens(tmp_path: Path):
                 "role_tags": ["O", "O", "O", "O", "O"],
             },
         }
-        (d / "records.jsonl").write_text(json.dumps(rec, ensure_ascii=False) + "\n")
+        (d / "records.jsonl").write_text(
+            json.dumps(rec, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n"
+        )
 
     assert (
         main(["build", "--root", str(root), "--task", "entity_roles", "--source", "sourcedata"])

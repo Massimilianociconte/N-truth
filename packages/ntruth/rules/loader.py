@@ -15,7 +15,7 @@ from pathlib import Path
 from ntruth.schemas.rules import Ruleset
 
 DEFAULT_RULESET_ID = "ntruth-core"
-DEFAULT_RULESET_VERSION = "0.3.0"
+DEFAULT_RULESET_VERSION = "0.4.0"
 ENV_VAR = "NTRUTH_RULESETS"
 
 
@@ -40,7 +40,10 @@ def available_rulesets() -> list[Path]:
     found: list[Path] = []
     for directory in ruleset_directories():
         if directory.is_dir():
-            found.extend(sorted(directory.glob("*.json")))
+            # "._*.json" sono metadati AppleDouble su volumi exFAT/FAT, non ruleset.
+            found.extend(
+                sorted(path for path in directory.glob("*.json") if not path.name.startswith("._"))
+            )
     return found
 
 

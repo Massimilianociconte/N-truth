@@ -22,16 +22,16 @@ describe("N-Truth workspace", () => {
     expect(screen.getByText("NOT_STARTED")).toBeInTheDocument();
     expect(screen.getByText("HOLD")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Stato e limiti" }));
-    expect(screen.getByRole("heading", { name: "Limiti e gate" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Stato e limiti" })).toBeInTheDocument();
     expect(screen.queryByText(/in arrivo/i)).not.toBeInTheDocument();
   });
 
   it("keeps the prospective D0 wizard available before any project is open", () => {
     render(<App />);
-    const d0Nav = screen.getByRole("button", { name: "Progettazione D0" });
+    const d0Nav = screen.getByRole("button", { name: "Piano sperimentale" });
     expect(d0Nav).toBeEnabled();
     fireEvent.click(d0Nav);
-    expect(screen.getByRole("heading", { name: "Progettazione prospettica D0" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Pianifica un esperimento su piastra" })).toBeInTheDocument();
   });
 
   it("labels synthetic demonstration data and renders one screen per nav voice", () => {
@@ -55,8 +55,8 @@ describe("N-Truth workspace", () => {
     fireEvent.click(screen.getByRole("button", { name: "Documenti" }));
     expect(screen.getByRole("heading", { name: "Evidenza" })).toBeInTheDocument();
     // Progettazione D0: schermata dedicata.
-    fireEvent.click(screen.getByRole("button", { name: "Progettazione D0" }));
-    expect(screen.getByRole("heading", { name: "Progettazione prospettica D0" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Piano sperimentale" }));
+    expect(screen.getByRole("heading", { name: "Pianifica un esperimento su piastra" })).toBeInTheDocument();
   });
 
   it("keeps export gated until the unvalidated domain is acknowledged", () => {
@@ -85,7 +85,7 @@ describe("N-Truth workspace", () => {
     enterSyntheticDemo();
     fireEvent.click(screen.getByRole("button", { name: "Esperimenti" }));
     fireEvent.click(screen.getByRole("button", { name: "Modifica target" }));
-    const compile = screen.getByRole("button", { name: /Conferma target ed estimand/ });
+    const compile = screen.getByRole("button", { name: /Conferma a chi si applica e l’effetto da stimare/ });
     expect(compile).toBeDisabled();
     // Gate di comprensione: 3 risposte corrette prima di sbloccare la conferma.
     fireEvent.click(screen.getByRole("radio", { name: "L'unità assegnata al trattamento" }));
@@ -106,8 +106,8 @@ describe("N-Truth workspace", () => {
     fireEvent.click(screen.getByRole("button", { name: "Documenti" }));
     expect(screen.getByText(/Tipo AUTHOR_ASSERTION/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Esperimenti" }));
-    expect(screen.getByRole("heading", { name: "Methods e percorso di revisione" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "Methods e handoff" }));
+    expect(screen.getByRole("heading", { name: "Bozza dei Metodi e cosa rivedere" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Metodi e statistico" }));
     fireEvent.click(screen.getByText(/DRIVER · mappatura informativa/));
     expect(screen.getByText(/DRIVER-1 · Experimental unit/)).toBeInTheDocument();
   });
@@ -116,8 +116,8 @@ describe("N-Truth workspace", () => {
     render(<App />);
     enterSyntheticDemo();
     fireEvent.click(screen.getByRole("button", { name: "Switch interface to English" }));
-    fireEvent.click(screen.getByRole("button", { name: "D0 design" }));
-    expect(screen.getByRole("heading", { name: "Prospective D0 design" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Experiment plan" }));
+    expect(screen.getByRole("heading", { name: "Plan a plate experiment" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Project" }));
     expect(screen.getByRole("heading", { name: "Experiment blocks" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Graph" }));
@@ -125,14 +125,14 @@ describe("N-Truth workspace", () => {
     fireEvent.click(screen.getByRole("button", { name: "Corrections" }));
     expect(screen.getByRole("heading", { name: "Human correction" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Experiments" }));
-    expect(screen.getByRole("heading", { name: "Methods and review path" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Methods draft and what to review" })).toBeInTheDocument();
   });
 
   it("edits graph nodes through an append-only candidate correction", () => {
     render(<App />);
     enterSyntheticDemo();
     fireEvent.click(screen.getByRole("button", { name: "Grafo" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Abilita canvas esteso sperimentale" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Attiva la tela libera sperimentale" }));
     fireEvent.click(screen.getByRole("button", { name: "Modifica grafo" }));
     fireEvent.change(screen.getByLabelText("Etichetta"), {
       target: { value: "Coltura aggiunta dall'utente" },
@@ -167,7 +167,7 @@ describe("N-Truth workspace", () => {
     render(<App />);
     enterSyntheticDemo();
     fireEvent.click(screen.getByRole("button", { name: "Grafo" }));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Abilita canvas esteso sperimentale" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Attiva la tela libera sperimentale" }));
     fireEvent.click(screen.getByRole("button", { name: "Modifica grafo" }));
     const allocation = screen.getByLabelText("Allocazione");
     const values = within(allocation)
@@ -184,11 +184,11 @@ describe("N-Truth workspace", () => {
     render(<App />);
     enterSyntheticDemo();
     fireEvent.click(screen.getByRole("button", { name: "Grafo" }));
-    expect(screen.getByText("Canvas esteso sperimentale · post-v0.1-D")).toBeInTheDocument();
-    expect(screen.getByText("Canvas non attivo")).toBeInTheDocument();
+    expect(screen.getByText("Tela libera (sperimentale)")).toBeInTheDocument();
+    expect(screen.getByText("Tela libera non attiva")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Modifica grafo" })).not.toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("checkbox", { name: "Abilita canvas esteso sperimentale" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Attiva la tela libera sperimentale" }));
     expect(screen.getByRole("button", { name: "Modifica grafo" })).toBeInTheDocument();
   });
 
@@ -317,13 +317,13 @@ describe("N-Truth workspace", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     fireEvent.click(screen.getByRole("button", { name: "Importa fonti" }));
     fireEvent.click(
-      await screen.findByRole("radio", { name: "Flusso storico v7 deprecato" }),
+      await screen.findByRole("radio", { name: "Analizza file esistenti con il vecchio metodo (in dismissione)" }),
     );
-    await screen.findByRole("button", { name: "Avvia analisi v7 deprecata" });
+    await screen.findByRole("button", { name: "Avvia l’analisi con il vecchio metodo" });
     fireEvent.change(screen.getByPlaceholderText("/percorso/locale/metodi-e-sample-sheet"), {
       target: { value: "/tmp/methods.md" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Avvia analisi v7 deprecata" }));
+    fireEvent.click(screen.getByRole("button", { name: "Avvia l’analisi con il vecchio metodo" }));
 
     expect(await screen.findByText("Analisi fixture completata.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Esporta" }));

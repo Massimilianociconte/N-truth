@@ -111,7 +111,11 @@ def parse_map_text(text: str) -> dict[str, Any]:
         if not isinstance(parsed, dict):
             raise ValueError("map root must be a mapping") from None
         return parsed
-    loaded = yaml.safe_load(text)
+    try:
+        loaded = yaml.safe_load(text)
+    except yaml.YAMLError as exc:
+        # Fail closed with a diagnostic, exactly like the subset parser does.
+        raise ValueError(f"map is not valid YAML: {exc}") from exc
     if not isinstance(loaded, dict):
         raise ValueError("map root must be a mapping") from None
     return loaded

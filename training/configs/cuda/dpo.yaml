@@ -1,0 +1,26 @@
+# Stadio C: DPO dopo un SFT stabile. Il modello di riferimento e il checkpoint SFT scelto.
+model_name_or_path: <checkpoint SFT selezionato (merge o adapter)>
+torch_dtype: bfloat16
+trust_remote_code: false
+dataset_path: local-data/pipeline/preference   # dpo_train.jsonl / dpo_dev.jsonl
+chat_template_kwargs: {enable_thinking: false}
+beta: 0.1                    # ricerca: 0.05, 0.1, 0.3
+loss_type: sigmoid
+max_length: 2048
+max_prompt_length: 1536
+per_device_train_batch_size: 2
+gradient_accumulation_steps: 8
+learning_rate: 5.0e-6        # con LoRA: 1e-5 - 5e-5
+lr_scheduler_type: cosine
+warmup_ratio: 0.05
+num_train_epochs: 1
+bf16: true
+gradient_checkpointing: true
+use_peft: true
+lora_r: 16
+lora_alpha: 32
+lora_dropout: 0.05
+seed: 13
+report_to: none
+# Controlli obbligatori: margine delle preferenze su dpo_dev per operatore,
+# nessun aumento di errori critici o astensioni mancate sulle sonde e su B4.

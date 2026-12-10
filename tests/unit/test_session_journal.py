@@ -186,3 +186,22 @@ def test_sha256_of_refuses_symlinked_source(tmp_path: Path) -> None:
 
     with pytest.raises(SafetyError):
         sha256_of(link)
+
+
+def test_sha256_of_refuses_symlink_without_o_nofollow(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Windows non ha O_NOFOLLOW: il rifiuto del symlink non deve dipendere dal flag.
+    import os
+
+    from ntruth.ingest.project import SafetyError, sha256_of
+
+    real = tmp_path / "real.txt"
+    real.write_text("payload", encoding="utf-8")
+    link = tmp_path / "link.txt"
+    link.symlink_to(real)
+    monkeypatch.delattr(os, "O_NOFOLLOW", raising=False)
+
+    with pytest.raises(SafetyError):
+        sha256_of(link)
+    assert len(sha256_of(real)) == 64

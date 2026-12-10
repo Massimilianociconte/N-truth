@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Acquire and verify MiniCPM5-2B official MLX 4-bit weights (not committed to Git).
+"""Acquire and verify MiniCPM5 weights (not committed to Git).
 
 Writes under models/local/ only. Does **not** update models/registry or qualification
-ledger (cluster 2). Use --variant 1b for the MiniCPM5-1B ablation arm.
+ledger (cluster 2). Use --variant 1b for the MiniCPM5-1B ablation arm and
+--variant 2b-bf16 for the canonical bf16 checkpoint used by the LoRA-bf16 arm
+(mlx-lm loads the Hugging Face Llama layout directly).
 
 Usage:
   uv run python scripts/models/acquire_minicpm.py --confirm-license-and-download
   uv run python scripts/models/acquire_minicpm.py --variant 1b --confirm-license-and-download
+  uv run python scripts/models/acquire_minicpm.py --variant 2b-bf16 --confirm-license-and-download
 """
 
 from __future__ import annotations
@@ -41,6 +44,19 @@ VARIANTS = {
         "canonical_model_id": "openbmb/MiniCPM5-1B",
         "canonical_revision": "87179e5c1f455ef22e6223592d2d61351b525bfc",
     },
+    # Canonical bf16 weights; SHA-256 and size are the LFS metadata published by
+    # the Hub for this revision.
+    "2b-bf16": {
+        "repo": "openbmb/MiniCPM5-2B",
+        "revision": "12a3808a956f869c767195e9266b59c4d21d92e2",
+        "expected_sha": "14fb8e7f0a18d53d1f239773758bf581cee7e456a4523a54622c3a245b64402c",
+        "expected_bytes": 5_033_557_096,
+        "weight_file": "model-00000-of-00001.safetensors",
+        "mlx_kind": "canonical_bf16_openbmb",
+        "local_dir": REPO / "models" / "local" / "minicpm5-2b-bf16",
+        "canonical_model_id": "openbmb/MiniCPM5-2B",
+        "canonical_revision": "12a3808a956f869c767195e9266b59c4d21d92e2",
+    },
 }
 
 
@@ -50,6 +66,14 @@ def _sha256_file(path: Path) -> str:
         while chunk := handle.read(8 * 1024 * 1024):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _snapshot_files(root: Path) -> list[Path]:
+    return [
+        path
+        for path in sorted(item for item in root.rglob("*") if item.is_file())
+        if ".cache" not in path.relative_to(root).parts and path.name != "model-provenance.json"
+    ]
 
 
 def main() -> int:
@@ -71,12 +95,13 @@ def main() -> int:
     args = parser.parse_args()
 
     spec = VARIANTS[args.variant]
-    repo = args.repo or spec["repo"]
-    revision = args.revision or spec["revision"]
-    out: Path = args.out or spec["local_dir"]
+    repo = str(args.repo or spec["repo"])
+    revision = str(args.revision or spec["revision"])
+    out = Path(str(args.out or spec["local_dir"]))
     expected_sha = spec["expected_sha"]
     expected_bytes = spec["expected_bytes"]
-    weight = out / "model.safetensors"
+    weight_file = str(spec.get("weight_file", "model.safetensors"))
+    weight = out / weight_file
 
     if args.verify_only:
         if not weight.is_file():
@@ -115,7 +140,6 @@ def main() -> int:
         repo_id=repo,
         revision=revision,
         local_dir=str(out),
-        local_dir_use_symlinks=False,
     )
     if not weight.is_file():
         print(f"weight missing: {weight}", file=sys.stderr)
@@ -131,15 +155,26 @@ def main() -> int:
         mlx_lm_version = None
 
     # Provenance next to weights only (gitignored with models/local/).
+    # Every file of the snapshot (tokenizer, chat template, config) is hashed so
+    # that `ntruth-ml verify-model` detects any later change, not only the weights.
+    files: list[dict[str, str | int]] = [
+        {
+            "path": path.relative_to(out).as_posix(),
+            "size_bytes": path.stat().st_size,
+            "sha256": _sha256_file(path),
+        }
+        for path in _snapshot_files(out)
+    ]
     provenance = {
         "acquired_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+        "repository": repo,
         "canonical_model_id": spec["canonical_model_id"],
         "canonical_revision": spec["canonical_revision"],
-        "mlx_kind": "official_vendor_mlx_openbmb",
+        "mlx_kind": spec.get("mlx_kind", "official_vendor_mlx_openbmb"),
         "mlx_repository": repo,
         "revision": revision,
         "local_path": str(out.relative_to(REPO)) if out.is_relative_to(REPO) else str(out),
-        "weight_file": "model.safetensors",
+        "weight_file": weight_file,
         "weight_bytes": size,
         "weight_sha256": digest,
         "expected_bytes": expected_bytes,
@@ -149,6 +184,8 @@ def main() -> int:
         "license": "Apache-2.0",
         "scientifically_selected": False,
         "note": "Acquisition only; does not set registry qualification.",
+        "files": files,
+        "total_verified_bytes": sum(path.stat().st_size for path in _snapshot_files(out)),
     }
     (out / "model-provenance.json").write_text(
         json.dumps(provenance, indent=2) + "\n", encoding="utf-8"

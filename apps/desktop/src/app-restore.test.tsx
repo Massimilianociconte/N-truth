@@ -38,15 +38,15 @@ describe("ripristino da checkpoint al boot", () => {
     render(<App />);
     expect(screen.getByRole("heading", { name: "Blocchi sperimentali" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Esperimenti" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByText(/interruzione non volontaria/)).toBeInTheDocument();
+    expect(screen.getByText(/chiusura inattesa/)).toBeInTheDocument();
   });
 
   it("checkpoint closed (refresh): riapre il workspace con messaggio neutro", () => {
     seed("closed");
     render(<App />);
     expect(screen.getByRole("heading", { name: "Blocchi sperimentali" })).toBeInTheDocument();
-    expect(screen.getByText(/riaperto dal checkpoint locale/)).toBeInTheDocument();
-    expect(screen.queryByText(/interruzione non volontaria/)).not.toBeInTheDocument();
+    expect(screen.getByText(/riaperto dal salvataggio automatico/)).toBeInTheDocument();
+    expect(screen.queryByText(/chiusura inattesa/)).not.toBeInTheDocument();
   });
 
   it("senza checkpoint si resta sulla welcome", () => {
@@ -87,9 +87,9 @@ describe("ReportBundle v8 aperto: niente viste o badge della demo", () => {
       }),
     );
     render(<App />);
-    expect(screen.getByRole("heading", { name: "ReportBundle v8" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Risultato del disegno" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Progetto" })).toHaveAttribute("aria-current", "page");
-    for (const name of ["Esperimenti", "Elicitazione", "Grafo", "Documenti", "Correzioni", "Esporta"]) {
+    for (const name of ["Esperimenti", "Domande aperte", "Grafo", "Documenti", "Correzioni", "Esporta"]) {
       const button = screen.getByRole("button", { name });
       expect(button).toHaveAttribute("aria-disabled", "true");
       expect(button).not.toHaveAttribute("aria-current");
