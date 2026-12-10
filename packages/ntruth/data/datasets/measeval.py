@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import os
 import urllib.request
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal, cast
 
@@ -28,6 +29,8 @@ from ntruth.data.schemas import (
     SplitAssignment,
 )
 from ntruth.data.splits import measeval_article_id, stable_split, validate_anti_leakage
+
+MEASEVAL_TRANSFORM_VERSION = "1.0.1"
 
 TEXT_ONLY_TRAIN_STEMS = {
     "S0019103512003995-3420",
@@ -56,8 +59,6 @@ def _find_text_tsv_dirs(split_root: Path) -> tuple[Path, Path]:
 def _parse_tsv_annotations(tsv_path: Path) -> tuple[list[SpanRecord], list[RelationRecord]]:
     spans: list[SpanRecord] = []
     relations: list[RelationRecord] = []
-    if not tsv_path.exists():
-        return spans, relations
 
     with tsv_path.open("r", encoding="utf-8") as handle:
         reader = csv.reader(handle, delimiter="\t")
@@ -80,6 +81,46 @@ def _parse_tsv_annotations(tsv_path: Path) -> tuple[list[SpanRecord], list[Relat
                 except ValueError:
                     continue
     return spans, relations
+
+
+@dataclass(frozen=True)
+class _Annotations:
+    tier: NativeAnnotationTier
+    status: str
+    eligibility: Eligibility
+    spans: list[SpanRecord]
+    relations: list[RelationRecord]
+
+
+def _annotations_for_record(split: str, tsv_path: Path | None) -> _Annotations:
+    # No TSV is missing evidence, not an annotated negative example. This policy
+    # applies equally to official eval, trial, and train-derived partitions.
+    if tsv_path is None:
+        return _Annotations(
+            tier=NativeAnnotationTier.MISSING_ANNOTATION,
+            status="missing_annotation_file",
+            eligibility=Eligibility(
+                training_eligible=False, evaluation_eligible=False, requires_review=True
+            ),
+            spans=[],
+            relations=[],
+        )
+    # If a file disappears after discovery, fail instead of manufacturing an
+    # empty gold annotation. Existing TSV parsing/quality policy is unchanged.
+    spans, relations = _parse_tsv_annotations(tsv_path)
+    return _Annotations(
+        tier=NativeAnnotationTier.HUMAN_CURATED_PARTIAL
+        if split == "trial"
+        else NativeAnnotationTier.HUMAN_CURATED_GOLD,
+        status="format_smoke_test" if split == "trial" else "annotated",
+        eligibility=Eligibility(
+            training_eligible=split == "train",
+            evaluation_eligible=split in {"validation", "test"},
+            requires_review=False,
+        ),
+        spans=spans,
+        relations=relations,
+    )
 
 
 def discover_measeval_partition(split_root: Path) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -163,29 +204,9 @@ def install_measeval(root: Path, refresh: bool = False) -> dict[str, Any]:
         text_path = train_texts[stem]
         article_id = measeval_article_id(stem)
         split = article_split_map[article_id]
-        tsv_path = train_tsvs.get(stem)
+        tsv_path = None if stem in TEXT_ONLY_TRAIN_STEMS else train_tsvs.get(stem)
         text_content = text_path.read_text(encoding="utf-8")
-
-        is_missing_tsv = tsv_path is None or stem in TEXT_ONLY_TRAIN_STEMS
-
-        if is_missing_tsv:
-            native_tier = NativeAnnotationTier.MISSING_ANNOTATION
-            annot_status = "missing_annotation_file"
-            eligibility = Eligibility(
-                training_eligible=False, evaluation_eligible=False, requires_review=True
-            )
-            spans: list[SpanRecord] = []
-            relations: list[RelationRecord] = []
-        else:
-            native_tier = NativeAnnotationTier.HUMAN_CURATED_GOLD
-            annot_status = "annotated"
-            eligibility = Eligibility(
-                training_eligible=(split == "train"),
-                evaluation_eligible=(split == "validation"),
-                requires_review=False,
-            )
-            assert tsv_path is not None
-            spans, relations = _parse_tsv_annotations(tsv_path)
+        annotations = _annotations_for_record(split, tsv_path)
 
         envelope = CommonEnvelope(
             record_id=f"measeval:{stem}",
@@ -201,19 +222,21 @@ def install_measeval(root: Path, refresh: bool = False) -> dict[str, Any]:
                 authority="official_train_article_split",
                 group_id=article_id,
             ),
-            eligibility=eligibility,
+            eligibility=annotations.eligibility,
             provenance=Provenance(
                 source_url="https://github.com/harperco/MeasEval",
                 sha256=archive_sha,
-                transform_version="1.0.0",
+                transform_version=MEASEVAL_TRANSFORM_VERSION,
             ),
-            native_annotation_tier=native_tier,
+            native_annotation_tier=annotations.tier,
             ntruth_usage_tier=NTruthUsageTier.SILVER_AUXILIARY,
             allowed_tasks=DATASET_TASK_POLICIES["MeasEval"],
             forbidden_targets=FORBIDDEN_NTRUTH_TARGETS,
-            annotation_status=annot_status,
+            annotation_status=annotations.status,
             task_type="span_relation",
-            payload=SpanRelationPayload(text=text_content, spans=spans, relations=relations),
+            payload=SpanRelationPayload(
+                text=text_content, spans=annotations.spans, relations=annotations.relations
+            ),
         )
         records_by_split[split].append(envelope.model_dump_json())
 
@@ -227,7 +250,7 @@ def install_measeval(root: Path, refresh: bool = False) -> dict[str, Any]:
         article_id = measeval_article_id(stem)
         tsv_path = eval_tsvs.get(stem)
         text_content = text_path.read_text(encoding="utf-8")
-        spans, relations = _parse_tsv_annotations(tsv_path) if tsv_path else ([], [])
+        annotations = _annotations_for_record("test", tsv_path)
 
         envelope = CommonEnvelope(
             record_id=f"measeval:{stem}",
@@ -239,20 +262,21 @@ def install_measeval(root: Path, refresh: bool = False) -> dict[str, Any]:
                 segment_id=stem,
             ),
             split=SplitAssignment(name="test", authority="upstream_official", group_id=article_id),
-            eligibility=Eligibility(
-                training_eligible=False, evaluation_eligible=True, requires_review=False
-            ),
+            eligibility=annotations.eligibility,
             provenance=Provenance(
                 source_url="https://github.com/harperco/MeasEval",
                 sha256=archive_sha,
-                transform_version="1.0.0",
+                transform_version=MEASEVAL_TRANSFORM_VERSION,
             ),
-            native_annotation_tier=NativeAnnotationTier.HUMAN_CURATED_GOLD,
+            native_annotation_tier=annotations.tier,
             ntruth_usage_tier=NTruthUsageTier.SILVER_AUXILIARY,
             allowed_tasks=DATASET_TASK_POLICIES["MeasEval"],
             forbidden_targets=FORBIDDEN_NTRUTH_TARGETS,
+            annotation_status=annotations.status,
             task_type="span_relation",
-            payload=SpanRelationPayload(text=text_content, spans=spans, relations=relations),
+            payload=SpanRelationPayload(
+                text=text_content, spans=annotations.spans, relations=annotations.relations
+            ),
         )
         records_by_split["test"].append(envelope.model_dump_json())
 
@@ -266,7 +290,7 @@ def install_measeval(root: Path, refresh: bool = False) -> dict[str, Any]:
         article_id = measeval_article_id(stem)
         tsv_path = trial_tsvs.get(stem)
         text_content = text_path.read_text(encoding="utf-8")
-        spans, relations = _parse_tsv_annotations(tsv_path) if tsv_path else ([], [])
+        annotations = _annotations_for_record("trial", tsv_path)
 
         envelope = CommonEnvelope(
             record_id=f"measeval:{stem}",
@@ -278,21 +302,21 @@ def install_measeval(root: Path, refresh: bool = False) -> dict[str, Any]:
                 segment_id=stem,
             ),
             split=SplitAssignment(name="trial", authority="upstream_trial", group_id=article_id),
-            eligibility=Eligibility(
-                training_eligible=False, evaluation_eligible=False, requires_review=False
-            ),
+            eligibility=annotations.eligibility,
             provenance=Provenance(
                 source_url="https://github.com/harperco/MeasEval",
                 sha256=archive_sha,
-                transform_version="1.0.0",
+                transform_version=MEASEVAL_TRANSFORM_VERSION,
             ),
-            native_annotation_tier=NativeAnnotationTier.HUMAN_CURATED_PARTIAL,
+            native_annotation_tier=annotations.tier,
             ntruth_usage_tier=NTruthUsageTier.SILVER_AUXILIARY,
             allowed_tasks=DATASET_TASK_POLICIES["MeasEval"],
             forbidden_targets=FORBIDDEN_NTRUTH_TARGETS,
-            annotation_status="format_smoke_test",
+            annotation_status=annotations.status,
             task_type="span_relation",
-            payload=SpanRelationPayload(text=text_content, spans=spans, relations=relations),
+            payload=SpanRelationPayload(
+                text=text_content, spans=annotations.spans, relations=annotations.relations
+            ),
         )
         records_by_split["trial"].append(envelope.model_dump_json())
 
@@ -309,6 +333,7 @@ def install_measeval(root: Path, refresh: bool = False) -> dict[str, Any]:
         "dataset": "MeasEval",
         "version": source_ref[:12],
         "source_ref": source_ref,
+        "transform_version": MEASEVAL_TRANSFORM_VERSION,
         "raw_path": str(raw_root),
         "processed_path": str(processed_root),
         "split_authority": "official_eval_plus_custom_train_validation",
