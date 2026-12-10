@@ -1380,21 +1380,14 @@ def _extract_reported_statistics(
 def _compare_statistics_with_units(
     statistics: list[tuple[ConsistencyCheck, EvidenceSpan | None]], result: ExtractionResult
 ) -> None:
-    """Gradi di liberta che implicano molte piu unita di quelle allocate e contate.
+    """Confronta solo conteggi documentati; per un F la coorte deve essere locale."""
 
-    Le unita dichiarate sono il conteggio totale piu alto del livello allocato
-    (mai i conteggi per gruppo o per unita madre): 20 madri allocate e un'ANOVA con
-    df2 = 100 indicano che l'analisi ha usato i cuccioli o altre unita subordinate.
-    """
-
-    if not statistics:
+    levels = {factor.allocation_level for factor in result.factors if factor.allocation_level}
+    if not statistics or len(levels) != 1:
         return
-    levels = [factor.allocation_level for factor in result.factors if factor.allocation_level]
-    if not levels:
-        return
-    allocated = max(set(levels), key=levels.count)
-    totals = [
-        entity.count
+    allocated = next(iter(levels))
+    counts = [
+        entity
         for entity in result.entities
         if entity.node_type is allocated
         and entity.count
@@ -1402,20 +1395,39 @@ def _compare_statistics_with_units(
         and "scope_qualifier" not in entity.attributes
         and "scope_group" not in entity.attributes
     ]
-    if not totals:
-        return
-    report = ForensicsReport(checks=[check for check, _ in statistics])
-    evidence_by_start = {check.test.start: evidence for check, evidence in statistics}
-    for flagged in compare_with_units(report, max(totals), str(allocated)):
-        result.processes.append(
-            ProcessFact(
-                kind=REPORTED_DF_EXCEEDS_UNITS,
-                detail=flagged.note,
-                node_type=allocated,
-                value=flagged.implied_min_n,
-                evidence=evidence_by_start.get(flagged.test.start),
+    for check, evidence in statistics:
+        if not check.implied_n:
+            continue
+        scoped = counts
+        if check.test.kind == "F":
+            if not evidence or evidence.start is None or check.test.scope_span is None:
+                continue
+            offset = evidence.start - check.test.start
+            lo, hi = check.test.scope_span
+            scoped = [
+                entity
+                for entity in counts
+                if entity.evidence
+                and entity.evidence.file_id == evidence.file_id
+                and entity.evidence.section_id == evidence.section_id
+                and entity.evidence.start is not None
+                and lo + offset <= entity.evidence.start < hi + offset
+            ]
+        totals = {entity.count for entity in scoped if entity.count is not None}
+        if len(totals) != 1:
+            continue
+        for flagged in compare_with_units(
+            ForensicsReport(checks=[check]), totals.pop(), str(allocated)
+        ):
+            result.processes.append(
+                ProcessFact(
+                    kind=REPORTED_DF_EXCEEDS_UNITS,
+                    detail=flagged.note,
+                    node_type=allocated,
+                    value=flagged.implied_min_n,
+                    evidence=evidence,
+                )
             )
-        )
 
 
 def _extract_section(
