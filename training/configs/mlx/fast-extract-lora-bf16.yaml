@@ -1,0 +1,54 @@
+# Estrattore rapido del Train A (pre-grafo) su MiniCPM5-2B: LoRA bf16 multi-task.
+#
+# Dati: training/scripts/build_fast_extract.py -> local-data/fast-extract/build
+#   entita (SourceData, WLP, P0), conteggi (P0 1.1.0), quantita (WLP, MeasEval),
+#   passi in ordine (WLP, X-WLP), relazioni (X-WLP, P0), istruzioni SciRIFF (~18%).
+# Lancio: training/scripts/launch_fast_extract.sh (preflight, training, selezione sul dev).
+#
+# Scelte per MiniCPM5-2B (Llama, 42 layer, hidden 2048, GQA 16/2, vocab 130 560):
+# - base bf16 non quantizzata: sta nei 24 GB ed e circa 1.6 volte piu veloce del
+#   4-bit nello smoke (niente dequantizzazione), senza rumore di quantizzazione;
+# - LoRA su tutti i 42 layer e tutti i proiettori lineari (default di mlx-lm):
+#   50.2 M parametri addestrabili (2.0%);
+# - rank 32, scale 2.0 (= alpha 64 in PEFT; in MLX scale moltiplica direttamente BA);
+# - loss solo sulla risposta (mask_prompt), pensiero spento dal chat template;
+# - batch 2 x accumulo 8 = 16 esempi per aggiornamento. Stress test sui 40 esempi
+#   piu lunghi: picco 12.3 GB (batch 4 x 4: 17.4 GB) a parita di tempo per esempio.
+#   I logits su 130k token sono la voce di memoria dominante;
+# - 12 790 esempi / 2 = 6 395 iterazioni per epoca; 12 800 iterazioni = 2 epoche =
+#   1 600 aggiornamenti. Lo scheduler conta gli aggiornamenti: warmup 48 (3%),
+#   coseno fino a 1e-5. Si salva ogni 1 600 iterazioni (1/4 di epoca) e si sceglie
+#   il checkpoint sul dev con il punteggio composito, non con la loss.
+# Durata stimata sul Mac: 4.3-6 ore di training piu circa 2 ore di selezione.
+# Stessa config su GPU NVIDIA: training/colab/train_lora_torch.py (lane Colab).
+model: models/local/minicpm5-2b-bf16
+train: true
+data: local-data/fast-extract/build
+adapter_path: local-data/fast-extract/runs/default/adapter
+fine_tune_type: lora
+optimizer: adamw
+optimizer_config:
+  adamw:
+    weight_decay: 0.0
+mask_prompt: true
+num_layers: -1
+batch_size: 2
+grad_accumulation_steps: 8
+iters: 12800
+learning_rate: 1.0e-4
+lr_schedule:
+  name: cosine_decay
+  warmup: 48
+  warmup_init: 1.0e-7
+  arguments: [1.0e-4, 1600, 1.0e-5]
+lora_parameters:
+  rank: 32
+  scale: 2.0
+  dropout: 0.05
+max_seq_length: 2048
+grad_checkpoint: true
+steps_per_report: 50
+steps_per_eval: 1600
+val_batches: 100
+save_every: 1600
+seed: 13

@@ -5,7 +5,7 @@
 **COMPLETE for the two scoped P1 review findings.**
 
 - Base SHA: `f10b9224bf8dba42a59f112d043b4da21d2658c6`
-- Worktree: `/Users/massimilianociconte/Documents/N-truth/.worktrees/prd-v8-full-20260808`
+- Worktree: `/Users/massimilianociconte/Documents/Progetti/N-truth/.worktrees/prd-v8-full-20260808`
 - Branch: `codex/prd-v8-full-migration-20260808`
 - No training, model load/download, network access, external dataset access, Task 6
   implementation, or Task 7 authority was exercised.

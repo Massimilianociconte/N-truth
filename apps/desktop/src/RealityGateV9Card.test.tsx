@@ -16,9 +16,9 @@ describe("Reality Gate v9 inspection", () => {
     const { container, rerender } = render(<RealityGateV9Card language="en" apiOnline />);
     expect(screen.getByText(/Not loaded yet/)).toBeInTheDocument();
     expect(container.querySelector(".lucide-shield-check")).toBeNull();
-    expect(screen.queryByText(/flags satisfied/)).toBeNull();
+    expect(screen.queryByText(/requirements met/)).toBeNull();
     rerender(<RealityGateV9Card language="en" apiOnline={false} />);
-    expect(screen.getByText(/offline/i)).toBeInTheDocument();
+    expect(screen.getByText(/not reachable/i)).toBeInTheDocument();
     expect(screen.getByRole("button")).toBeDisabled();
   });
 
@@ -26,8 +26,11 @@ describe("Reality Gate v9 inspection", () => {
     vi.stubGlobal("fetch", vi.fn(async () => gateResponse(defaultGate())));
     render(<RealityGateV9Card language="en" apiOnline />);
     fireEvent.click(screen.getByRole("button"));
-    expect(await screen.findByText(/0\/23 flags satisfied/)).toBeInTheDocument();
+    expect(await screen.findByText(/0\/23 requirements met/)).toBeInTheDocument();
     expect(screen.getByText("HOLD")).toBeInTheDocument();
+    // ADR-0020: plain label first, the typed state stays visible next to it.
+    expect(screen.getByText("On hold: requirements not yet met")).toBeInTheDocument();
+    expect(document.querySelector(".lucide-shield-check, .lucide-shield-alert")).toBeNull();
     const row = screen.getByRole("listitem", { name: "blocking_schema_or_theory_gaps" });
     expect(within(row).getByText("UNKNOWN")).toBeInTheDocument();
     expect(within(row).getByText(/Value: unavailable/)).toBeInTheDocument();
@@ -44,7 +47,7 @@ describe("Reality Gate v9 inspection", () => {
     vi.stubGlobal("fetch", vi.fn(async () => gateResponse(gate)));
     render(<RealityGateV9Card language="en" apiOnline />);
     fireEvent.click(screen.getByRole("button"));
-    expect(await screen.findByText(/2\/23 flags satisfied/)).toBeInTheDocument();
+    expect(await screen.findByText(/2\/23 requirements met/)).toBeInTheDocument();
     const wrong = screen.getByRole("listitem", { name: "canonical_schema_registry_frozen" });
     expect(within(wrong).getByText("PRESENT")).toBeInTheDocument();
     expect(within(wrong).getByText(/Value: false/)).toBeInTheDocument();
@@ -62,7 +65,7 @@ describe("Reality Gate v9 inspection", () => {
     vi.stubGlobal("fetch", vi.fn(async () => gateResponse(gate)));
     render(<RealityGateV9Card language="en" apiOnline />);
     fireEvent.click(screen.getByRole("button"));
-    expect(await screen.findByText(/0\/23 flags satisfied/)).toBeInTheDocument();
+    expect(await screen.findByText(/0\/23 requirements met/)).toBeInTheDocument();
     const row = screen.getByRole("listitem", { name: "canonical_schema_registry_frozen" });
     expect(within(row).getByText(state)).toBeInTheDocument();
     expect(within(row).getByText(/Value: unavailable/)).toBeInTheDocument();
@@ -80,7 +83,7 @@ describe("Reality Gate v9 inspection", () => {
     expect(screen.getByRole("button")).toBeDisabled();
     await act(async () => pending.resolve(gateResponse({})));
     expect(await screen.findByText(/Status unavailable/)).toBeInTheDocument();
-    expect(screen.queryByText(/flags satisfied/)).toBeNull();
+    expect(screen.queryByText(/requirements met/)).toBeNull();
     expect(container.querySelector(".lucide-shield-check")).toBeNull();
   });
 
@@ -90,7 +93,7 @@ describe("Reality Gate v9 inspection", () => {
     vi.stubGlobal("fetch", vi.fn(async () => gateResponse(gate)));
     render(<RealityGateV9Card language="it" apiOnline />);
     fireEvent.click(screen.getByRole("button"));
-    expect(await screen.findByText(/0\/23 flag soddisfatti/)).toBeInTheDocument();
+    expect(await screen.findByText(/0\/23 requisiti soddisfatti/)).toBeInTheDocument();
     const row = screen.getByRole("listitem", { name: "blocking_schema_or_theory_gaps" });
     expect(within(row).getByText(/Valore: false/)).toBeInTheDocument();
     expect(within(row).getByText(/Atteso: 0/)).toBeInTheDocument();
@@ -117,7 +120,7 @@ describe("Reality Gate v9 inspection", () => {
     const { rerender } = render(<RealityGateV9Card language="en" apiOnline />);
     fireEvent.click(screen.getByRole("button"));
     rerender(<RealityGateV9Card language="en" apiOnline={false} />);
-    expect(screen.getByText(/offline/i)).toBeInTheDocument();
+    expect(screen.getByText(/not reachable/i)).toBeInTheDocument();
     rerender(<RealityGateV9Card language="en" apiOnline />);
     expect(screen.getByRole("button")).toBeEnabled();
     fireEvent.click(screen.getByRole("button"));

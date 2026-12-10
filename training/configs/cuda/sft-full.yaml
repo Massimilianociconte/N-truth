@@ -1,0 +1,27 @@
+# Arm A3: full SFT. Solo se (a) i dati reali sono sufficienti, (b) LoRA mostra un
+# plateau documentato, (c) la regressione sulle capacita generali e sotto controllo.
+# Memoria: pesi bf16 5 GB + gradienti 5 GB + AdamW fp32 ~20 GB: non locale (24 GB).
+model_name_or_path: openbmb/MiniCPM5-2B
+model_revision: 12a3808a956f869c767195e9266b59c4d21d92e2
+torch_dtype: bfloat16
+trust_remote_code: false
+dataset_path: local-data/pipeline/sft/shuffled
+assistant_only_loss: true
+chat_template_kwargs: {enable_thinking: false}
+max_length: 2048
+packing: false
+per_device_train_batch_size: 4
+gradient_accumulation_steps: 8
+learning_rate: 1.0e-5
+lr_scheduler_type: cosine
+warmup_ratio: 0.05
+weight_decay: 0.01
+max_grad_norm: 1.0
+num_train_epochs: 2
+bf16: true
+gradient_checkpointing: true
+optim: adamw_torch_fused
+seed: 13
+use_peft: false
+report_to: none
+enabled: false

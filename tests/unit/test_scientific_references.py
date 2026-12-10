@@ -5,18 +5,28 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[2]
-RULESET_PATH = ROOT / "rulesets" / "ntruth-core-0.3.0.json"
-REGISTRY_PATH = ROOT / "rulesets" / "scientific-references-0.1.0.json"
+RULESET_PATH = ROOT / "rulesets" / "ntruth-core-0.4.0.json"
+REGISTRY_PATH = ROOT / "rulesets" / "scientific-references-0.2.0.json"
+#: Ogni ruleset cita solo il registry versionato con cui e stato pubblicato.
+RULESET_REGISTRY_PAIRS = (
+    ("ntruth-core-0.3.0.json", "scientific-references-0.1.0.json"),
+    ("ntruth-core-0.4.0.json", "scientific-references-0.2.0.json"),
+)
 
 
 def _read(path: Path) -> dict[str, object]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
-def test_every_rule_reference_resolves_to_the_versioned_registry() -> None:
-    ruleset = _read(RULESET_PATH)
-    registry = _read(REGISTRY_PATH)
+@pytest.mark.parametrize(("ruleset_name", "registry_name"), RULESET_REGISTRY_PAIRS)
+def test_every_rule_reference_resolves_to_the_versioned_registry(
+    ruleset_name: str, registry_name: str
+) -> None:
+    ruleset = _read(ROOT / "rulesets" / ruleset_name)
+    registry = _read(ROOT / "rulesets" / registry_name)
     entries = registry["references"]
     assert isinstance(entries, list)
     ids = [entry["reference_id"] for entry in entries]

@@ -1,0 +1,28 @@
+{
+  "id": "UC21",
+  "description": "Controllo negativo: farmaco nell'acqua di ogni gabbia ma un solo topo per gabbia; la gabbia non e condivisa e GEN-011 non deve scattare.",
+  "factor": "treatment",
+  "expect": {
+    "allocation_unit_candidate": "Cage",
+    "experimental_unit": null,
+    "observational_unit": "Animal",
+    "analytical_unit": "Animal",
+    "n_declared": 8,
+    "n_observational": 8,
+    "n_independent": null,
+    "inferability": "requires_confirmation",
+    "risk": "insufficient_information",
+    "alerts_include": [
+      "GEN-010"
+    ],
+    "alerts_exclude": [
+      "GEN-011",
+      "GEN-012",
+      "GEN-013",
+      "GEN-014"
+    ],
+    "abstained": true,
+    "unresolved_conflicts": 0
+  },
+  "prd_reference": "Revisione qualita 2026-09-26: controllo negativo per il limite dell'unita di applicazione (Lazic 2010; Lazic et al. 2018)"
+}

@@ -32,7 +32,7 @@ def dumps_report_bundle_json(report: ReportBundle) -> str:
 
 def write_report_bundle_json(report: ReportBundle, path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(dumps_report_bundle_json(report) + "\n", encoding="utf-8")
+    path.write_text(dumps_report_bundle_json(report) + "\n", encoding="utf-8", newline="\n")
     return path
 
 
@@ -343,7 +343,7 @@ th {{ background:var(--panel); }} pre {{ margin:.25rem 0; white-space:pre-wrap; 
 
 def write_report_bundle_html(report: ReportBundle, path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(render_report_bundle_html(report), encoding="utf-8")
+    path.write_text(render_report_bundle_html(report), encoding="utf-8", newline="\n")
     return path
 
 

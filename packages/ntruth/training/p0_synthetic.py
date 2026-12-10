@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import random
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -38,9 +39,16 @@ P0_TASKS = (
     "TASK_EXPLICIT_RELATIONS",
 )
 
-RENDERER_VERSION = "p0-graph-first-1.0.0"
+RENDERER_VERSION = "p0-graph-first-1.1.0"
 SCHEMA_VERSION = "1.0.0"
 SNAPSHOT_SCHEMA = "p0-alpha-1.0.0"
+
+
+def _type_words(node_type: str) -> str:
+    """``HumanDonor`` -> ``human donors``: plural surface form of a node type."""
+
+    words = re.sub(r"(?<!^)(?=[A-Z])", " ", node_type).lower()
+    return words if words.endswith("s") else f"{words}s"
 
 
 @dataclass(frozen=True)
@@ -391,7 +399,13 @@ def render_text(
     # Count
     if graph.count is not None:
         quant, value, unit = graph.count
-        unit_word = graph.entities[0][0] if graph.entities else unit
+        # The clause must name what is counted: the entity of the counted type or,
+        # failing that, the type itself (1.0.0 used the first entity, so text and
+        # unit_label disagreed in about a quarter of the explicit counts).
+        unit_word = next(
+            (label for label, ntype in graph.entities if ntype == unit),
+            _type_words(unit),
+        )
         if quant == "EXACT" and value is not None:
             clause = add_clause(rng.choice(_COUNT_EXACT), n=str(value), unit=unit_word)
             observation["visible"]["count"] = {
@@ -918,7 +932,9 @@ def generate_p0_alpha_records(
     # Fill train
     idx = 0
     attempts = 0
-    train_list = list(train_fams)
+    # Ordine del mescolamento, non quello di un set: l'iterazione di un set di stringhe
+    # cambia con PYTHONHASHSEED e rendeva lo snapshot non riproducibile.
+    train_list = [fid for fid in fam_ids if fid in train_fams]
     while len(train) < n_train and attempts < n_train * 20:
         attempts += 1
         fid = rng.choice(train_list)
@@ -939,7 +955,7 @@ def generate_p0_alpha_records(
     # Fill val
     idx = 0
     attempts = 0
-    val_list = list(val_fams)
+    val_list = [fid for fid in fam_ids if fid in val_fams]
     while len(val) < n_val and attempts < n_val * 20:
         attempts += 1
         fid = rng.choice(val_list)
@@ -1049,13 +1065,13 @@ def write_snapshot(
     gate = quality_gate(records, report)
     train_path = output_dir / "train.jsonl"
     val_path = output_dir / "validation.jsonl"
-    with train_path.open("w", encoding="utf-8") as ht:
+    with train_path.open("w", encoding="utf-8", newline="\n") as ht:
         for r in records:
             if r["split"] == "train":
                 # compact for training: drop bulky all_task_targets
                 row = {k: v for k, v in r.items() if k != "all_task_targets"}
                 ht.write(json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n")
-    with val_path.open("w", encoding="utf-8") as hv:
+    with val_path.open("w", encoding="utf-8", newline="\n") as hv:
         for r in records:
             if r["split"] == "validation":
                 row = {k: v for k, v in r.items() if k != "all_task_targets"}
@@ -1063,7 +1079,7 @@ def write_snapshot(
 
     # mlx chat-only views
     def write_chat(path: Path, split: str) -> None:
-        with path.open("w", encoding="utf-8") as handle:
+        with path.open("w", encoding="utf-8", newline="\n") as handle:
             for r in records:
                 if r["split"] != split:
                     continue
@@ -1080,11 +1096,12 @@ def write_snapshot(
     write_chat(output_dir / "validation.chat.jsonl", "validation")
 
     # empty test placeholder
-    (output_dir / "TEST_REAL_PLACEHOLDER.jsonl").write_text("", encoding="utf-8")
+    (output_dir / "TEST_REAL_PLACEHOLDER.jsonl").write_text("", encoding="utf-8", newline="\n")
     (output_dir / "TEST_REAL_PLACEHOLDER.README.md").write_text(
         "# TEST_REAL placeholder\n\nEmpty and inaccessible. Do not populate from synthetic "
         "or from B4_CONSTRAINED_DEV.\n",
         encoding="utf-8",
+        newline="\n",
     )
 
     manifest = {
@@ -1115,6 +1132,7 @@ def write_snapshot(
     (output_dir / "manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False, sort_keys=True) + "\n",
         encoding="utf-8",
+        newline="\n",
     )
     (output_dir / "DATASET_CARD.md").write_text(
         f"""# Dataset Card — P0-alpha (synthetic pre-adaptation)
@@ -1151,6 +1169,7 @@ Train LoRA `p0-alpha` only. Evaluate on B4 DEV and this validation split.
 Do not use for External Challenge or scientific release claims.
 """,
         encoding="utf-8",
+        newline="\n",
     )
     if not gate["passed"]:
         raise RuntimeError(f"quality gate failed: {gate}")

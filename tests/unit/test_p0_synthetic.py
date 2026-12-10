@@ -65,3 +65,50 @@ def test_write_snapshot(tmp_path: Path) -> None:
     assert (tmp_path / "train.chat.jsonl").is_file()
     assert (tmp_path / "validation.chat.jsonl").is_file()
     assert (tmp_path / "DATASET_CARD.md").is_file()
+
+
+def test_count_clause_names_the_counted_unit(tmp_path: Path) -> None:
+    """Il testo e l'etichetta del conteggio devono riferirsi alla stessa unita."""
+
+    records, _ = generate_p0_alpha_records(
+        n_train=200, n_val=40, seed=3, dev_cases_path=_dev_cases_path(tmp_path)
+    )
+    checked = 0
+    for record in records:
+        if record["task"] != "TASK_ENTITY_COUNT":
+            continue
+        entities = {e["node_type"]: e["label"] for e in record["target"].get("entities", [])}
+        for count in record["target"].get("counts", []):
+            if count.get("value") is None:
+                continue
+            clause = f"{count['value']} {entities.get(count['unit_label'], '')}".strip()
+            if count["unit_label"] in entities:
+                assert clause in record["source_text"], (record["source_text"], count)
+                checked += 1
+    assert checked > 0
+
+
+def test_generation_does_not_depend_on_the_hash_seed() -> None:
+    """L'ordine delle famiglie non viene da un set: stesso seed, stesso snapshot."""
+
+    import os
+    import subprocess
+    import sys
+
+    script = (
+        "import hashlib, json, sys\n"
+        "from ntruth.training.p0_synthetic import generate_p0_alpha_records\n"
+        "records, _ = generate_p0_alpha_records(n_train=60, n_val=20, seed=13)\n"
+        "print(hashlib.sha256(json.dumps(records, sort_keys=True).encode()).hexdigest())\n"
+    )
+    digests = {
+        subprocess.run(
+            [sys.executable, "-c", script],
+            capture_output=True,
+            text=True,
+            check=True,
+            env={**os.environ, "PYTHONHASHSEED": seed},
+        ).stdout.strip()
+        for seed in ("1", "2")
+    }
+    assert len(digests) == 1

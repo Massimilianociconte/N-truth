@@ -552,7 +552,7 @@ def render_html(report: Report) -> str:
 
 def write_html(report: Report, path: Path) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(render_html(report), encoding="utf-8")
+    path.write_text(render_html(report), encoding="utf-8", newline="\n")
     return path
 
 

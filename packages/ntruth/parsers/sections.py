@@ -18,15 +18,22 @@ _HEADING_PATTERNS: list[tuple[SectionRole, re.Pattern[str]]] = [
     (
         SectionRole.STATISTICS,
         re.compile(
-            r"^(statistic(s|al)([\s\-]*(analysis|analyses|methods|procedures))?|"
-            r"analisi\s+statistic\w+|metodi\s+statistici|quantification\s+and\s+statistical\s+analysis)\b",
+            r"^(statistic(s|al)([\s\-]*(analysis|analyses|methods|procedures?|evaluation))?|"
+            r"data\s+(analys[ie]s|evaluation)|analysis\s+of\s+data|"
+            r"analisi\s+(statistic\w+|dei\s+dati)|metodi\s+statistici|"
+            r"quantification\s+and\s+statistical\s+analysis)\b",
             re.IGNORECASE,
         ),
     ),
     (
+        # "Animals and Methods", "Research design and methods": Metodi, non campioni.
+        SectionRole.METHODS,
+        re.compile(r"^(\w+\s+){1,3}(and|&)\s+methods?$", re.IGNORECASE),
+    ),
+    (
         SectionRole.FIGURE_LEGEND,
         re.compile(
-            r"^(supplement(ary|al)\s+)?(fig(ure|\.)?)\s*\.?\s*[0-9ivxlc]+\b|"
+            r"^(supplement(ary|al)\s+)?(fig(ure|\.)?)\s*\.?\s*(s?[0-9]+|[ivxlc]+)\b|"
             r"^(figure\s+legends?|legend[ae]?\s+(delle\s+)?figur\w+|didascali\w+)\b",
             re.IGNORECASE,
         ),
@@ -34,7 +41,7 @@ _HEADING_PATTERNS: list[tuple[SectionRole, re.Pattern[str]]] = [
     (
         SectionRole.TABLE_CAPTION,
         re.compile(
-            r"^(supplement(ary|al)\s+)?tab(le|ella)\s*\.?\s*[0-9ivxlc]+\b|^table\s+captions?\b",
+            r"^(supplement(ary|al)\s+)?tab(le|ella)\s*\.?\s*(s?[0-9]+|[ivxlc]+)\b|^table\s+captions?\b",
             re.IGNORECASE,
         ),
     ),
@@ -59,31 +66,61 @@ _HEADING_PATTERNS: list[tuple[SectionRole, re.Pattern[str]]] = [
     (
         SectionRole.METHODS,
         re.compile(
-            r"^((materials?|material)\s+and\s+methods?|methods?|"
-            r"experimental\s+(procedures?|section)|star\s*\*?\s*methods|protocol[so]?|"
+            r"^(materials?\s*(and|&)\s*(experimental\s+)?methods?|"
+            r"methods?(\s*(and|&)\s*materials?)?|"
+            r"(\w+\s+){0,3}(and|&)\s+methods?$|methodology|materials?$|"
+            r"(online|additional|general|experimental)\s+methods|"
+            r"experimental(\s+(procedures?|section))?$|"
+            r"experimental\s+(procedures?|section)|star\s*[*+\N{BLACK STAR}\N{WHITE STAR}]?\s*methods|protocol[so]?|"
             r"metodi|materiali\s+e\s+metodi|procedure\s+sperimentali)\b",
             re.IGNORECASE,
         ),
     ),
-    (SectionRole.ABSTRACT, re.compile(r"^(abstract|summary|riassunto|sommario)\b", re.IGNORECASE)),
+    (
+        # Parti dei sommari strutturati che non sono sezioni dell'articolo
+        # ("BACKGROUND AND PURPOSE", "KEY RESULTS" del British J Pharmacol).
+        SectionRole.ABSTRACT,
+        re.compile(
+            r"^(abstract|summary|riassunto|sommario)\b|"
+            r"^(background\s+and\s+(purpose|aims?)|experimental\s+approach|key\s+results|"
+            r"conclusions?\s+and\s+implications|objectives?|aims?|purpose)$",
+            re.IGNORECASE,
+        ),
+    ),
     (
         SectionRole.INTRODUCTION,
         re.compile(r"^(introduction|background|introduzione)\b", re.IGNORECASE),
     ),
-    (SectionRole.RESULTS, re.compile(r"^(results?|risultati)\b", re.IGNORECASE)),
+    (
+        # Solo il titolo della sezione: "Results of EVAC embolization" e una
+        # sottosezione dei Metodi.
+        SectionRole.RESULTS,
+        re.compile(
+            r"^(results?|risultati)(\s*(and|&|e)\s*(discussion|conclusions?|discussione))?$",
+            re.IGNORECASE,
+        ),
+    ),
     (
         SectionRole.DISCUSSION,
-        re.compile(r"^(discussion|conclusions?|discussione|conclusioni)\b", re.IGNORECASE),
+        re.compile(
+            r"^((general\s+)?discussion|conclusions?|concluding\s+remarks|discussione|"
+            r"conclusioni)\b",
+            re.IGNORECASE,
+        ),
     ),
     (
         SectionRole.REFERENCES,
-        re.compile(r"^(references|bibliography|bibliografia|literature\s+cited)\b", re.IGNORECASE),
+        re.compile(
+            r"^(references?(\s+(and|&)\s+notes)?|reference\s+list|bibliography|bibliografia|"
+            r"literature(\s+cited)?|cited\s+literature|works\s+cited)$",
+            re.IGNORECASE,
+        ),
     ),
     (
         SectionRole.SUPPLEMENT,
         re.compile(
             r"^(supplement(ary|al)?(\s+(methods?|information|material))?|"
-            r"materiale\s+supplementare|appendi(x|ce))\b",
+            r"supporting\s+information|materiale\s+supplementare|appendi(x|ce))\b",
             re.IGNORECASE,
         ),
     ),
@@ -105,14 +142,61 @@ _EXPERIMENT_HEADING = re.compile(
 _MAX_HEADING_CHARS = 120
 
 
+#: Parti finali dell'articolo: chiudono la sezione precedente e non ne ereditano
+#: il ruolo (ringraziamenti dopo Metodi non sono Metodi).
+_BACK_MATTER = re.compile(
+    r"^(acknowledge?ments?|ringraziamenti|funding(\s+(sources?|information|statement))?|"
+    r"financial\s+(support|disclosure)|grants?|author(s'?|'s)?\s+contributions?|"
+    r"contributions?|competing\s+(financial\s+)?interests?|"
+    r"(declaration|conflicts?|disclosure)s?\s+(of|on)\s+(competing\s+)?interests?|"
+    r"conflicts?\s+of\s+interest\s+statement|data\s+(and\s+(materials?|code)\s+)?"
+    r"availability(\s+statement)?|availability\s+of\s+data(\s+and\s+materials?)?|"
+    r"abbreviations|key\s*words?|article\s+info(rmation)?|highlights|graphical\s+abstract|"
+    r"footnotes?|notes|corresponding\s+author|author\s+information|orcid|"
+    r"significance(\s+statement)?$|importance$)\b",
+    re.IGNORECASE,
+)
+
+#: Numerazione iniziale ("2.", "2.1.", "II.", "B.") e punteggiatura finale.
+_LEADING_NUMBER = re.compile(
+    r"^(?:(?:\d+(?:\.\d+)*\.?|[IVXLC]+\.|[A-H]\.)\s*\|?\s+|\|\s*|\d+(?:\.\d+)*\s*\|\s*)"
+)
+_LEADING_SYMBOLS = re.compile(r"^[^\w(\[\s]+\s*")
+_SPACED_LETTERS = re.compile(r"^(?:\w ){2,}\w$")
+_SMALL_CAPS_SPLIT = re.compile(r"\b([A-Z]) (?=[A-Z]{2,}\b)")
+
+
+def normalize_heading(title: str) -> str:
+    """Titolo senza marcatori Markdown, numerazione e lettere spaziate.
+
+    "2.1. Animals" diventa "Animals", "a b s t r a c t" diventa "abstract":
+    impaginazioni comuni nei PDF (Elsevier spazia le lettere dei titoli).
+    """
+
+    text = title.strip().strip("#").strip()
+    # Simboli decorativi prima del titolo ("\N{BLACK SQUARE} METHODS" delle riviste ACS).
+    text = _LEADING_SYMBOLS.sub("", text)
+    text = _LEADING_NUMBER.sub("", text).strip()
+    words = re.split(r"\s{2,}", text)
+    if any(_SPACED_LETTERS.match(word) for word in words):
+        text = " ".join(
+            word.replace(" ", "") if _SPACED_LETTERS.match(word) else word for word in words
+        )
+    # Maiuscoletto spezzato dall'estrazione: "M ATERIALS AND M ETHODS".
+    text = _SMALL_CAPS_SPLIT.sub(r"\1", text)
+    return text.rstrip(" .:").strip()
+
+
 def classify_heading(title: str) -> tuple[SectionRole, float, str]:
     """Ruolo, confidenza e origine della decisione."""
-    text = title.strip().strip("#").strip()
+    text = normalize_heading(title)
     if not text:
         return SectionRole.OTHER, 0.0, "empty_heading"
     for role, pattern in _HEADING_PATTERNS:
         if pattern.search(text):
             return role, 0.95, "heading_match"
+    if _BACK_MATTER.search(text):
+        return SectionRole.OTHER, 0.95, "back_matter_heading"
     if _METHODS_HINTS.search(text):
         return SectionRole.METHODS, 0.6, "methods_hint"
     return SectionRole.OTHER, 0.3, "no_match"
@@ -127,8 +211,8 @@ def looks_like_heading(line: str) -> bool:
         return True
     if text.endswith((".", ";", ",")) and not re.match(r"^(fig|tab)", text, re.IGNORECASE):
         return False
-    role, confidence, _ = classify_heading(text)
-    if role is not SectionRole.OTHER and confidence >= 0.6:
+    role, confidence, origin = classify_heading(text)
+    if (role is not SectionRole.OTHER and confidence >= 0.6) or origin == "back_matter_heading":
         return True
     if _EXPERIMENT_HEADING.match(text):
         return True

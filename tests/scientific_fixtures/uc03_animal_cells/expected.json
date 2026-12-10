@@ -12,15 +12,17 @@
     "n_allocated": 6,
     "n_independent": null,
     "inferability": "requires_confirmation",
-    "risk": "insufficient_information",
+    "risk": "likely_pseudoreplication",
     "alerts_include": [
       "GEN-002",
       "GEN-004",
-      "GEN-010"
+      "GEN-010",
+      "GEN-011"
     ],
     "alerts_exclude": [],
     "abstained": true,
     "unresolved_conflicts": 0
   },
-  "prd_reference": "PRD 6.2 UC03"
+  "prd_reference": "PRD 6.2 UC03",
+  "decision_note": "ntruth-core@0.4.0 (2026-09-24): il fattore e applicato a un livello superiore a quello analizzato, quindi le osservazioni che condividono l'unita di applicazione non sono repliche indipendenti (GEN-011; Lazic 2010, Lazic et al. 2018). Il rischio passa da insufficient_information a likely_pseudoreplication; unita sperimentale e n indipendente restano non determinati e richiedono conferma."
 }

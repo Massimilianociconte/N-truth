@@ -1,0 +1,21 @@
+# Ablazione: ORPO (SFT e preferenze in un solo passo) confrontato con SFT + DPO separati.
+# Le fasi separate restano il default perche permettono di attribuire i miglioramenti.
+model_name_or_path: openbmb/MiniCPM5-2B
+model_revision: 12a3808a956f869c767195e9266b59c4d21d92e2
+torch_dtype: bfloat16
+trust_remote_code: false
+dataset_path: local-data/pipeline/preference
+chat_template_kwargs: {enable_thinking: false}
+beta: 0.1
+max_length: 2048
+max_prompt_length: 1536
+per_device_train_batch_size: 2
+gradient_accumulation_steps: 8
+learning_rate: 5.0e-5
+num_train_epochs: 2
+bf16: true
+use_peft: true
+lora_r: 16
+lora_alpha: 32
+seed: 13
+report_to: none

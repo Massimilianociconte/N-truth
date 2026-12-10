@@ -1,6 +1,6 @@
 {
   "benchmark_id": "m5-pro-24g-20260802T001851Z-8b5f4917f7",
-  "budget_path": "/Users/massimilianociconte/Documents/N-truth/benchmarks/runtime/m5-pro-24g-20260802T001851Z-8b5f4917f7.budget.json",
+  "budget_path": "/Users/massimilianociconte/Documents/Progetti/N-truth/benchmarks/runtime/m5-pro-24g-20260802T001851Z-8b5f4917f7.budget.json",
   "budget_stage_keys": [
     "LOW_MEMORY/mlx_generate",
     "BALANCED/mlx_generate"
@@ -72,7 +72,7 @@
       "after_rss_bytes": 2507620352,
       "before_rss_bytes": 2464579584,
       "load_and_warmup_latency_ms": 776.218125000014,
-      "model_path": "/Users/massimilianociconte/Documents/N-truth/models/local/granite-4.1-3b-4bit",
+      "model_path": "/Users/massimilianociconte/Documents/Progetti/N-truth/models/local/granite-4.1-3b-4bit",
       "peak_rss_window_bytes": 2507685888,
       "peak_ru_maxrss_bytes": 2545811456,
       "swap_after_bytes": 417008189,
@@ -80,7 +80,7 @@
       "swap_delta_bytes": 0
     }
   },
-  "model_path": "/Users/massimilianociconte/Documents/N-truth/models/local/granite-4.1-3b-4bit",
+  "model_path": "/Users/massimilianociconte/Documents/Progetti/N-truth/models/local/granite-4.1-3b-4bit",
   "observation_count": 2,
   "observations": [
     {

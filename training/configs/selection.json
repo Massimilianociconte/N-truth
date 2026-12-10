@@ -1,0 +1,17 @@
+{
+  "schema_version": "ntruth-selection-criteria/1.0.0",
+  "preregistered": true,
+  "frozen_before_results": "2026-09-27",
+  "criteria": {
+    "minimum_core_improvement": 0.02,
+    "maximum_critical_error_increase": 0.0,
+    "maximum_unsupported_inference_increase": 0.0,
+    "maximum_schema_validity_drop": 0.0,
+    "maximum_peak_memory_gib": 18.0,
+    "maximum_latency_p95_seconds": 30.0,
+    "maximum_seed_std": 0.05
+  },
+  "ranking": ["core_quality_ci_low desc", "critical_error_rate asc", "expected_calibration_error asc", "ood_degradation asc", "peak_memory_gib asc", "tokens_per_second desc"],
+  "if_no_candidate_passes": "resta MiniCPM5-2B base con decoding vincolato",
+  "test_policy": "una sola esecuzione, dopo il congelamento della decisione (training/scripts/select_checkpoint.py --authorize-test)"
+}

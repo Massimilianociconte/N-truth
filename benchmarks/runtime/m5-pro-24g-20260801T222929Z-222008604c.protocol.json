@@ -367,7 +367,7 @@
       "after_rss_bytes": 2596536320,
       "before_rss_bytes": 108937216,
       "load_and_warmup_latency_ms": 1060.9918749978533,
-      "model_path": "/Users/massimilianociconte/Documents/N-truth/models/local/Qwen3-4B-Instruct-2507-4bit",
+      "model_path": "/Users/massimilianociconte/Documents/Progetti/N-truth/models/local/Qwen3-4B-Instruct-2507-4bit",
       "peak_rss_window_bytes": 2596569088,
       "peak_ru_maxrss_bytes": 2634432512,
       "swap_after_bytes": 433785405,
@@ -375,7 +375,7 @@
       "swap_delta_bytes": 0
     }
   },
-  "model_path": "/Users/massimilianociconte/Documents/N-truth/models/local/Qwen3-4B-Instruct-2507-4bit",
+  "model_path": "/Users/massimilianociconte/Documents/Progetti/N-truth/models/local/Qwen3-4B-Instruct-2507-4bit",
   "observation_count": 27,
   "observations": [
     {

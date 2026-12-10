@@ -38,9 +38,61 @@ NUMBER_WORDS: dict[str, int] = {
     "dieci": 10,
     "undici": 11,
     "dodici": 12,
+    "thirteen": 13,
+    "fourteen": 14,
+    "fifteen": 15,
+    "sixteen": 16,
+    "seventeen": 17,
+    "eighteen": 18,
+    "nineteen": 19,
+    "twenty": 20,
+    "thirty": 30,
+    "forty": 40,
+    "fifty": 50,
+    "sixty": 60,
+    "seventy": 70,
+    "eighty": 80,
+    "ninety": 90,
+    "tredici": 13,
+    "quattordici": 14,
+    "quindici": 15,
+    "sedici": 16,
+    "diciassette": 17,
+    "diciotto": 18,
+    "diciannove": 19,
+    "venti": 20,
+    "trenta": 30,
+    "quaranta": 40,
+    "cinquanta": 50,
+    "sessanta": 60,
+    "settanta": 70,
+    "ottanta": 80,
+    "novanta": 90,
 }
 
-_NUMBER_WORD_ALT = "|".join(sorted(NUMBER_WORDS, key=len, reverse=True))
+_TENS_WORDS = ("twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety")
+_UNIT_WORDS = ("one", "two", "three", "four", "five", "six", "seven", "eight", "nine")
+#: "Twenty-four rats", "Seventy two mice": decine e unita in lettere.
+_COMPOUND_WORDS = rf"(?:{'|'.join(_TENS_WORDS)})[- ](?:{'|'.join(_UNIT_WORDS)})"
+_COMPOUND_SPLIT = re.compile(r"[- ]")
+_SMALL_WORDS = "|".join(
+    sorted((w for w, v in NUMBER_WORDS.items() if v < 100), key=len, reverse=True)
+)
+#: "One hundred five", "Two hundred and twenty-four".
+_HUNDREDS_WORDS = (
+    rf"(?:{'|'.join(_UNIT_WORDS)})\s+hundred(?:\s+(?:and\s+)?(?:{_COMPOUND_WORDS}|{_SMALL_WORDS}))?"
+)
+_HUNDREDS = re.compile(
+    rf"^(?P<h>{'|'.join(_UNIT_WORDS)})\s+hundred(?:\s+(?:and\s+)?(?P<rest>.+))?$"
+)
+
+_NUMBER_WORD_ALT = (
+    _HUNDREDS_WORDS
+    + "|"
+    + _COMPOUND_WORDS
+    + "|"
+    + "|".join(sorted(NUMBER_WORDS, key=len, reverse=True))
+)
 
 #: "n = 120", "N=3", "n = 5 mice", "at least n = 3"
 N_EQUALS = re.compile(
@@ -55,9 +107,13 @@ N_EQUALS = re.compile(
 #: "three independent donors", "1,200 cells", "4 wells"
 COUNT_PHRASE = re.compile(
     r"\b(?P<value>\d{1,7}(?:[.,]\d{3})*|" + _NUMBER_WORD_ALT + r")\s+"
+    # Eta fra numero e nome: "Sixty-two 6-week-old female mice", "48 3-4 months old".
+    r"(?P<age>\d{1,3}(?:\s*(?:-|\N{EN DASH}|to|-to)\s*\d{1,3})?\s*-?\s*"
+    r"(?:weeks?|months?|days?|years?|wks?)[-\s]*old\s+)?"
     r"(?P<modifiers>(?:(?:independent|separate|distinct|different|biological|technical|"
     r"indipendenti|separate|distinte|diverse|biologiche|tecniche)\s+){0,3})"
-    r"(?P<entity>[a-z][a-z\s\-]{1,28}?)\b",
+    # La prima parola puo contenere cifre e barre (ceppi: "297 C57BL/6J mice").
+    r"(?P<entity>[a-z][a-z0-9/\s\-]{1,28}?)\b",
     re.IGNORECASE,
 )
 
@@ -99,6 +155,13 @@ def parse_number(token: str) -> int | None:
         return None
     if text in NUMBER_WORDS:
         return NUMBER_WORDS[text]
+    hundreds = _HUNDREDS.match(" ".join(text.split()))
+    if hundreds:
+        rest = parse_number(hundreds.group("rest")) if hundreds.group("rest") else 0
+        return None if rest is None else NUMBER_WORDS[hundreds.group("h")] * 100 + rest
+    parts = _COMPOUND_SPLIT.split(text)
+    if len(parts) == 2 and parts[0] in _TENS_WORDS and parts[1] in _UNIT_WORDS:
+        return NUMBER_WORDS[parts[0]] + NUMBER_WORDS[parts[1]]
     cleaned = text.replace(",", "").replace(".", "").replace(" ", "")
     if cleaned.isdigit():
         try:

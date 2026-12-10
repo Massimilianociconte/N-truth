@@ -205,6 +205,7 @@ def _sync_and_verify_ledger(
                     temporary.write_text(
                         json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
                         encoding="utf-8",
+                        newline="\n",
                     )
                     temporary.replace(registry_file)
     except QualificationLedgerError as exc:
@@ -755,6 +756,7 @@ def append_qualification_transition(
         temporary.write_text(
             json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
             encoding="utf-8",
+            newline="\n",
         )
         temporary.replace(path)
     except OSError:

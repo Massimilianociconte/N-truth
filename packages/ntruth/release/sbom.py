@@ -201,5 +201,5 @@ def main() -> int:
             print(f"SBOM non aggiornato: rigenerare {args.check}", file=sys.stderr)
             return 1
         return 0
-    args.out.write_text(expected, encoding="utf-8")
+    args.out.write_text(expected, encoding="utf-8", newline="\n")
     return 0

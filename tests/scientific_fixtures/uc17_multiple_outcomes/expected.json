@@ -1,0 +1,25 @@
+{
+  "id": "UC17",
+  "description": "Otto esiti testati separatamente senza correzione ne esito primario.",
+  "factor": "treatment",
+  "expect": {
+    "allocation_unit_candidate": "Animal",
+    "experimental_unit": null,
+    "observational_unit": "Animal",
+    "analytical_unit": "Animal",
+    "n_declared": null,
+    "n_observational": 20,
+    "n_independent": null,
+    "inferability": "requires_confirmation",
+    "risk": "insufficient_information",
+    "alerts_include": [
+      "GEN-014"
+    ],
+    "alerts_exclude": [
+      "GEN-011"
+    ],
+    "abstained": true,
+    "unresolved_conflicts": 0
+  },
+  "prd_reference": "Revisione esperta pseudoreplicazione 2026-09-24 (Lazic 2010, 2016; Lazic et al. 2018)"
+}

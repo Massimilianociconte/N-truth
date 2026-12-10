@@ -53,6 +53,7 @@ class _Spec:
     relations: set[tuple[RelationType, NodeType, NodeType]] = field(default_factory=set)
     attributes: dict[NodeType, dict[str, ScalarValue]] = field(default_factory=dict)
     experimental_unit: NodeType | None = None
+    application_unit: NodeType | None = None
     observational_unit: NodeType | None = None
     analytical_unit: NodeType | None = None
     n_declared: int | None = None
@@ -262,7 +263,32 @@ def _set_expression(spec: _Spec, expression: str, desired: bool) -> None:
             spec.model_levels.clear()
         return
 
+    if name == "analysis_finer_than_application":
+        if effective:
+            spec.application_unit = NodeType.ANIMAL
+            spec.add(NodeType.ANIMAL, 6)
+            spec.add(NodeType.CELL, 300)
+            spec.relations.add((RelationType.NESTED_IN, NodeType.CELL, NodeType.ANIMAL))
+            spec.analytical_unit = NodeType.CELL
+            spec.observational_unit = NodeType.CELL
+        else:
+            spec.application_unit = None
+        return
+    if name == "model_accounts_for_application_unit":
+        if effective:
+            if spec.application_unit is None:
+                spec.application_unit = NodeType.ANIMAL
+            spec.model_kind = spec.model_kind or "mixed"
+            spec.model_levels.add(spec.application_unit)
+        elif spec.application_unit is not None:
+            spec.model_levels.discard(spec.application_unit)
+        return
+
     process_by_predicate = {
+        "representative_experiment_reported": "representative_experiment",
+        "control_normalization_reported": "control_normalization",
+        "one_sample_test_reported": "one_sample_test",
+        "multiple_testing_uncorrected": "multiple_testing",
         "pooling_present": "pooling",
         "aggregation_present": "aggregation",
         "repeated_measures_present": "repeated_measure",
@@ -342,6 +368,8 @@ def _materialize(spec: _Spec) -> tuple[BuildResult, UnitAssessment]:
         kind=spec.factor_kind,
         assignment_level=spec.experimental_unit,
         assignment_confidence=1.0 if spec.experimental_unit is not None else 0.0,
+        application_level=spec.application_unit,
+        application_confidence=1.0 if spec.application_unit is not None else 0.0,
         independently_assigned=(
             TriState.TRUE
             if (spec.operational_independence is True or spec.experimental_unit is not None)

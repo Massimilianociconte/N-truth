@@ -12,7 +12,7 @@ were not modified.
 
 - Start SHA: `79bf05784186f10c433fc29adee31e1c36429db2`
 - Branch: `codex/prd-v8-full-migration-20260808`
-- Worktree: `/Users/massimilianociconte/Documents/N-truth/.worktrees/prd-v8-full-20260808`
+- Worktree: `/Users/massimilianociconte/Documents/Progetti/N-truth/.worktrees/prd-v8-full-20260808`
 
 ## TDD RED evidence
 

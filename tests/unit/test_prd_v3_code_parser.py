@@ -33,7 +33,8 @@ def test_statistical_code_is_imported_as_read_only_text(
     marker = tmp_path / "must-not-exist"
     source = tmp_path / filename
     text = f'open({str(marker)!r}, "w").write("executed")\ngroups = donor\n'
-    source.write_text(text, encoding="utf-8")
+    # Byte identici su ogni sistema: il parser conserva il testo cosi come e scritto.
+    source.write_text(text, encoding="utf-8", newline="\n")
     project = Project.create(
         tmp_path / "project", name="code-read-only", release_profile=_EXPERIMENTAL
     )

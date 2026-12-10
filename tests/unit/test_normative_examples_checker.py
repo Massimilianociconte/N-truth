@@ -211,3 +211,16 @@ def test_nested_canonical_fields_are_validated(tmp_path: Path) -> None:
     _write_doc(tmp_path, "docs/spec-bad.md", f"NORMATIVE\n```json\n{bad}\n```\n")
     summary = _run(tmp_path)
     assert summary["status"] == "FAIL"
+
+
+def test_invalid_yaml_with_pyyaml_is_a_diagnostic_not_a_crash(tmp_path: Path) -> None:
+    pytest.importorskip("yaml")
+    _write_doc(
+        tmp_path,
+        "docs/spec.md",
+        "## Normative example\n\n```yaml\nkey: [unclosed\n  bad: indent\n```\n",
+    )
+    summary = _run(tmp_path)
+
+    assert summary["status"] == "FAIL"
+    assert any("invalid YAML" in error for error in summary["errors"])  # type: ignore[operator]

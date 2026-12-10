@@ -42,7 +42,7 @@ text. This is a rendering correction, not a new scientific rule.
 ## Clean-checkout truth
 
 The audited implementation is the isolated worktree
-`/Users/massimilianociconte/Documents/N-truth/.worktrees/prd-v8-full-20260808`, branch
+`/Users/massimilianociconte/Documents/Progetti/N-truth/.worktrees/prd-v8-full-20260808`, branch
 `codex/prd-v8-full-migration-20260808`, at
 `fe089eff42c16e3fa55606be340c85df57c5442b`. The historical worktree
 `.worktrees/prd-v8-migration` is dirty and divergent and was used only as read-only reference;

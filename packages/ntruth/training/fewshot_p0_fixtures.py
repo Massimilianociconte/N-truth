@@ -1235,7 +1235,7 @@ def write_fixture_suite(output_dir: Path) -> dict[str, Any]:
     output_dir.mkdir(parents=True, exist_ok=True)
     cases = build_all_cases()
     path = output_dir / "cases.jsonl"
-    with path.open("w", encoding="utf-8") as handle:
+    with path.open("w", encoding="utf-8", newline="\n") as handle:
         for case in cases:
             handle.write(json.dumps(case, ensure_ascii=False, sort_keys=True) + "\n")
     demos = [c for c in cases if c["split"] == "demo"]
@@ -1268,6 +1268,7 @@ def write_fixture_suite(output_dir: Path) -> dict[str, Any]:
     (output_dir / "manifest.json").write_text(
         json.dumps(manifest, indent=2, ensure_ascii=False, sort_keys=True) + "\n",
         encoding="utf-8",
+        newline="\n",
     )
     (output_dir / "README.md").write_text(
         """# Few-shot P0 baseline suite (B4)
@@ -1292,6 +1293,7 @@ TASK_EVIDENCE, TASK_ENTITY_COUNT, TASK_FACTOR_ENDPOINT,
 TASK_EXPLICIT_RELATIONS, TASK_CANDIDATE_GRAPH
 """,
         encoding="utf-8",
+        newline="\n",
     )
     return manifest
 

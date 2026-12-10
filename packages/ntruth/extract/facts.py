@@ -263,6 +263,11 @@ class ExtractionResult:
     mentions: list[Mention] = field(default_factory=list)
     coreference_links: list[CoreferenceLink] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+    # Indice degli ID gia registrati, legato alla lista che descrive: se la
+    # lista viene sostituita o estesa dall'esterno l'indice viene ricostruito.
+    _evidence_index: tuple[list[EvidenceSpan], int, set[str]] | None = field(
+        default=None, init=False, repr=False, compare=False
+    )
 
     def merge(self, other: ExtractionResult) -> ExtractionResult:
         self.entities.extend(other.entities)
@@ -282,9 +287,22 @@ class ExtractionResult:
         return self
 
     def register(self, evidence: EvidenceSpan | None) -> EvidenceSpan | None:
-        if evidence is not None and all(e.id != evidence.id for e in self.evidence):
+        if evidence is None:
+            return None
+        known = self._registered_ids()
+        if evidence.id not in known:
             self.evidence.append(evidence)
+            known.add(evidence.id)
+            self._evidence_index = (self.evidence, len(self.evidence), known)
         return evidence
+
+    def _registered_ids(self) -> set[str]:
+        index = self._evidence_index
+        if index is not None and index[0] is self.evidence and index[1] == len(self.evidence):
+            return index[2]
+        known = {span.id for span in self.evidence}
+        self._evidence_index = (self.evidence, len(self.evidence), known)
+        return known
 
     def dedupe_evidence(self) -> None:
         seen: dict[str, EvidenceSpan] = {}
