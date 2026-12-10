@@ -320,16 +320,6 @@ def _effective_alpha(payload: PowerPlanInput) -> float:
     return calc.apply_bonferroni(payload.alpha, payload.multiplicity_m)
 
 
-def _bonferroni_assumption(payload: PowerPlanInput) -> PowerAssumption:
-    return PowerAssumption(
-        code="bonferroni_multiplicity",
-        message=(
-            f"Correzione Bonferroni su m={payload.multiplicity_m}: "
-            f"alpha effettiva={_effective_alpha(payload):.6g}."
-        ),
-    )
-
-
 def build_power_plan(
     payload: PowerPlanInput, *, simulation: SimulationTemplate | None = None
 ) -> PowerPlanCandidate:
@@ -663,6 +653,16 @@ def _cluster_adjustment(payload: PowerPlanInput, n_total: int) -> ClusterAdjustm
 
 # Famiglie coperte dal ramo simulato v1 (modello generativo a due gruppi).
 _SIMULATED_FAMILIES: frozenset[PowerFamily] = frozenset({PowerFamily.T_TWO_SAMPLE})
+
+
+def _bonferroni_assumption(payload: PowerPlanInput) -> PowerAssumption:
+    return PowerAssumption(
+        code="bonferroni_multiplicity",
+        message=(
+            f"Correzione Bonferroni su m={payload.multiplicity_m}: "
+            f"alpha effettiva={_effective_alpha(payload):.6g}."
+        ),
+    )
 
 
 def build_simulation_power_plan(
