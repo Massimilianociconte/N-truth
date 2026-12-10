@@ -22,11 +22,13 @@ from ntruth.power.schema import (
 from ntruth.power.simulation import (
     GenerativeModel,
     HierarchyLevel,
+    SimulationDecisionRule,
     SimulationInput,
     SimulationTemplate,
     VarianceMode,
     required_n_sim_for_mcse,
     simulate_power,
+    simulation_input_from_plan,
     solve_n_eu_by_simulation,
 )
 from ntruth.schemas.factor_role import ContrastType, FactorRole
@@ -209,6 +211,44 @@ def test_planner_delegates_to_simulation_when_required() -> None:
         "monte_carlo_frequency_not_calibrated",
         "eu_aggregate_only_no_pseudoreplication",
     } <= codes
+
+
+@pytest.mark.parametrize("tail", list(Tail))
+@pytest.mark.parametrize("rule", list(SimulationDecisionRule))
+@pytest.mark.parametrize("comparisons", [1, 10])
+def test_simulation_uses_per_comparison_alpha(
+    tail: Tail, rule: SimulationDecisionRule, comparisons: int
+) -> None:
+    plan = _base(alpha=0.05, multiplicity_m=comparisons, tail=tail)
+    template = SimulationTemplate(
+        generative=_degenerate_generative(), decision_rule=rule, raw_sesoi_value=0.25
+    )
+    bound = simulation_input_from_plan(plan, template, (9, 9))
+    assert bound.alpha == 0.05 / comparisons
+    assert bound.tail == tail
+    assert bound.template.decision_rule == rule
+
+
+def test_adjusted_simulated_plan_matches_explicit_per_comparison_plan() -> None:
+    # The same per-comparison threshold and seed must give identical pilot
+    # and confirmation draws, not merely a different alpha label on the plan.
+    template = SimulationTemplate(
+        generative=_degenerate_generative(1.5),
+        n_sim=1000,
+        mcse_target=0.02,
+        seed_root="synthetic-bonferroni",
+    )
+    plan = _base(repeated_measures=True, cohen_d=1.5, sesoi=_sesoi(1.5))
+    adjusted = build_power_plan(plan.model_copy(update={"multiplicity_m": 10}), simulation=template)
+    explicit = build_power_plan(plan.model_copy(update={"alpha": 0.005}), simulation=template)
+
+    assert adjusted.alpha_nominal == 0.05
+    assert adjusted.alpha_effective == explicit.alpha_effective == 0.005
+    assert adjusted.required_per_group == explicit.required_per_group
+    assert adjusted.achieved_power == explicit.achieved_power
+    assert adjusted.simulation_mcse == explicit.simulation_mcse
+    assert "bonferroni_multiplicity" in {item.code for item in adjusted.assumptions}
+    assert "bonferroni_multiplicity" not in {item.code for item in explicit.assumptions}
 
 
 def test_planner_rejects_unsupported_family_for_simulation() -> None:

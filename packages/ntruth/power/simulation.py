@@ -26,6 +26,7 @@ from typing import Self
 from pydantic import Field, model_validator
 
 from ntruth.power import distributions as dist
+from ntruth.power.calculator import apply_bonferroni
 from ntruth.power.errors import PowerBlockedError
 from ntruth.power.schema import (
     EndpointType,
@@ -546,7 +547,7 @@ def simulation_input_from_plan(
         template=template,
         sesoi=payload.sesoi,
         n_eu_per_group=n_eu_per_group,
-        alpha=payload.alpha,
+        alpha=apply_bonferroni(payload.alpha, payload.multiplicity_m),
         tail=payload.tail,
     )
 

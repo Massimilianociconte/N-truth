@@ -320,6 +320,16 @@ def _effective_alpha(payload: PowerPlanInput) -> float:
     return calc.apply_bonferroni(payload.alpha, payload.multiplicity_m)
 
 
+def _bonferroni_assumption(payload: PowerPlanInput) -> PowerAssumption:
+    return PowerAssumption(
+        code="bonferroni_multiplicity",
+        message=(
+            f"Correzione Bonferroni su m={payload.multiplicity_m}: "
+            f"alpha effettiva={_effective_alpha(payload):.6g}."
+        ),
+    )
+
+
 def build_power_plan(
     payload: PowerPlanInput, *, simulation: SimulationTemplate | None = None
 ) -> PowerPlanCandidate:
@@ -387,15 +397,7 @@ def build_power_plan(
     if is_weak_sesoi(payload.sesoi):
         assumptions.append(cohen_conventional_assumption(payload.sesoi))
     if payload.multiplicity_m > 1:
-        assumptions.append(
-            PowerAssumption(
-                code="bonferroni_multiplicity",
-                message=(
-                    f"Correzione Bonferroni su m={payload.multiplicity_m}: "
-                    f"alpha effettiva={_effective_alpha(payload):.6g}."
-                ),
-            )
-        )
+        assumptions.append(_bonferroni_assumption(payload))
     if payload.dropout_rate > 0:
         assumptions.append(
             PowerAssumption(
@@ -729,6 +731,8 @@ def build_simulation_power_plan(
     ]
     if is_weak_sesoi(payload.sesoi):
         base_assumptions.append(cohen_conventional_assumption(payload.sesoi))
+    if payload.multiplicity_m > 1:
+        base_assumptions.append(_bonferroni_assumption(payload))
     if payload.dropout_rate > 0:
         base_assumptions.append(
             PowerAssumption(
