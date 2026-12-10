@@ -387,15 +387,7 @@ def build_power_plan(
     if is_weak_sesoi(payload.sesoi):
         assumptions.append(cohen_conventional_assumption(payload.sesoi))
     if payload.multiplicity_m > 1:
-        assumptions.append(
-            PowerAssumption(
-                code="bonferroni_multiplicity",
-                message=(
-                    f"Correzione Bonferroni su m={payload.multiplicity_m}: "
-                    f"alpha effettiva={_effective_alpha(payload):.6g}."
-                ),
-            )
-        )
+        assumptions.append(_bonferroni_assumption(payload))
     if payload.dropout_rate > 0:
         assumptions.append(
             PowerAssumption(
@@ -663,6 +655,16 @@ def _cluster_adjustment(payload: PowerPlanInput, n_total: int) -> ClusterAdjustm
 _SIMULATED_FAMILIES: frozenset[PowerFamily] = frozenset({PowerFamily.T_TWO_SAMPLE})
 
 
+def _bonferroni_assumption(payload: PowerPlanInput) -> PowerAssumption:
+    return PowerAssumption(
+        code="bonferroni_multiplicity",
+        message=(
+            f"Correzione Bonferroni su m={payload.multiplicity_m}: "
+            f"alpha effettiva={_effective_alpha(payload):.6g}."
+        ),
+    )
+
+
 def build_simulation_power_plan(
     payload: PowerPlanInput, template: SimulationTemplate, gate_reason: str
 ) -> PowerPlanCandidate:
@@ -729,6 +731,8 @@ def build_simulation_power_plan(
     ]
     if is_weak_sesoi(payload.sesoi):
         base_assumptions.append(cohen_conventional_assumption(payload.sesoi))
+    if payload.multiplicity_m > 1:
+        base_assumptions.append(_bonferroni_assumption(payload))
     if payload.dropout_rate > 0:
         base_assumptions.append(
             PowerAssumption(
