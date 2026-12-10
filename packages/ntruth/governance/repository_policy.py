@@ -153,6 +153,25 @@ _REVIEWED_REPOSITORY_ASSET_SHA256 = {
     "docs/task_corpora/workstream-c-c0-c1-readiness.md": (
         "43428f95725530dc9792c397ddb77d6059e5ecdd786c84d13025b6fccb7213db"
     ),
+    # SourceData provenance documentation: methods, aggregate counts and hashes only.
+    "docs/task_corpora/c1.1-sourcedata-document-provenance-investigation-erratum-2026-08-06.md": (
+        "7af3e324c16532fdb86d8e10b74422276bd5d57455ced36c50981da059e1152a"
+    ),
+    "docs/task_corpora/sourcedata-exporter-lineage-adjudication-2026-08-06.md": (
+        "11f7f736982fdb0215b13ecc2622efe8f959f465f7786a80edcf30a0f8fc8453"
+    ),
+    "docs/task_corpora/sourcedata-provenance-method-reconciliation-2026-08-06.md": (
+        "43e2cb60342e90c7f151eab601e8f9a8577034f4117c6b829bf02544eb0dadd3"
+    ),
+    "docs/task_corpora/sourcedata-provenance-migration-attestation.md": (
+        "1988248864e28fd19d3ed59c29f499f1bec4b77d2baaa3ae0bb65bba5137e87c"
+    ),
+    "docs/task_corpora/sourcedata-provenance-migration-v2-attestation.md": (
+        "9339d7cb321fa8da17e65f9726a1df5e15964b588191b609597af2874c55b1a9"
+    ),
+    "docs/task_corpora/sourcedata-provenance-sidecar-v1.md": (
+        "60acee9a9369036c5f32b80e8b034903e6d0b293dde8d80025ad5f4035d0186e"
+    ),
     "packages/ntruth/task_corpora/label_maps/sourcedata_entity_roles.json": (
         "6b1921ba6c52761911ca3a59a0b4fff7f4a18c708c2a7e81a55c0ac54055bf6b"
     ),
